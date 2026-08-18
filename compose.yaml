@@ -1,0 +1,99 @@
+name: website-factory-mvp
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-website_factory}
+      POSTGRES_USER: ${POSTGRES_USER:-website_factory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-website_factory}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-website_factory} -d ${POSTGRES_DB:-website_factory}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  db-init:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: "no"
+    environment: &api-environment
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-website_factory}:${POSTGRES_PASSWORD:-website_factory}@postgres:5432/${POSTGRES_DB:-website_factory}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key-change-before-production-12345}
+      CONTENT_PROVIDER: ${CONTENT_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
+      OPENAI_INPUT_USD_PER_MILLION: ${OPENAI_INPUT_USD_PER_MILLION:-0.20}
+      OPENAI_OUTPUT_USD_PER_MILLION: ${OPENAI_OUTPUT_USD_PER_MILLION:-1.20}
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-3000}
+      LOG_LEVEL: info
+      REPO_ROOT: /app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      [
+        "sh",
+        "-c",
+        "node apps/api/dist/migrate.js && node apps/api/dist/seed.js",
+      ]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *api-environment
+      HOST: 0.0.0.0
+      PORT: 4000
+    ports:
+      - "${API_PORT:-4000}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 8s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4000
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key-change-before-production-12345}
+      NEXT_TELEMETRY_DISABLED: 1
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

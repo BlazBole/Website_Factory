@@ -1,0 +1,38 @@
+{
+  "name": "website-factory-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/run-with-env.mjs concurrently -n api,web -c blue,green \"npm run dev --workspace @website-factory/api\" \"npm run dev --workspace @website-factory/web\"",
+    "build": "npm run build --workspace @website-factory/api && npm run build --workspace @website-factory/web",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "node scripts/run-with-env.mjs npm run db:migrate --workspace @website-factory/api",
+    "db:seed": "node scripts/run-with-env.mjs npm run db:seed --workspace @website-factory/api",
+    "screenshot": "tsx scripts/capture-preview.ts",
+    "smoke": "node scripts/run-with-env.mjs node scripts/smoke.mjs",
+    "export:static": "tsx scripts/export-static.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "concurrently": "^9.2.0",
+    "playwright": "^1.55.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

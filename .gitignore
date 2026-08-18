@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+coverage/
+*.log
+.env
+.env.local
+.env.*.local
+screenshots/*.png
+!screenshots/.gitkeep
+.DS_Store
+.vscode/
+.idea/
+*.tsbuildinfo
+exports/

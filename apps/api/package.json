@@ -1,0 +1,27 @@
+{
+  "name": "@website-factory/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsup",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.0",
+    "@fastify/swagger": "^9.5.0",
+    "@fastify/swagger-ui": "^5.2.0",
+    "@website-factory/contracts": "*",
+    "drizzle-orm": "^0.45.2",
+    "fastify": "^5.12.0",
+    "fastify-type-provider-zod": "^7.0.0",
+    "openai": "^7.3.0",
+    "pg": "^8.16.0",
+    "zod": "^4.2.0"
+  }
+}
