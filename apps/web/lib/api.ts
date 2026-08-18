@@ -1,25 +1,37 @@
 import {
+  bulkCompanyStatusResponseSchema,
   companySchema,
   companyWithSiteSchema,
   dashboardSchema,
+  demoGenerationJobDetailSchema,
+  demoGenerationJobListSchema,
+  demoGenerationJobSchema,
   generationSchema,
   metadataSchema,
+  opsiImportOverviewSchema,
+  opsiSyncJobSchema,
   paginatedCompaniesSchema,
   publicSiteSchema,
   siteListItemSchema,
   siteListSchema,
   siteSchema,
+  type BulkCompanyStatusInput,
   type Company,
   type CompanyStatus,
   type CompanyWithSite,
   type Dashboard,
+  type DemoGenerationJob,
+  type DemoGenerationJobDetail,
   type Generation,
   type Metadata,
   type Niche,
+  type OpsiImportOverview,
+  type OpsiSyncJob,
   type PaginatedCompanies,
   type PublicSite,
   type Site,
   type SiteListItem,
+  type StartDemoGenerationJobInput,
 } from '@website-factory/contracts';
 import { z } from 'zod';
 
@@ -73,19 +85,33 @@ export async function getMetadataData(): Promise<Metadata> {
   return adminRequest('/api/v1/admin/metadata', metadataSchema);
 }
 
-export async function getCompaniesData(query: {
-  page?: number | undefined;
-  limit?: number | undefined;
-  search?: string | undefined;
-  status?: CompanyStatus | undefined;
-  niche?: Niche | undefined;
-}): Promise<PaginatedCompanies> {
+export type CompanyListFilters = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: CompanyStatus;
+  niche?: Niche;
+  source?: string;
+  city?: string;
+  organizationForm?: string;
+  sourceActive?: boolean;
+  isBranch?: boolean;
+  onlyWithoutSite?: boolean;
+};
+
+export async function getCompaniesData(query: CompanyListFilters): Promise<PaginatedCompanies> {
   const params = new URLSearchParams();
   if (query.page) params.set('page', String(query.page));
   if (query.limit) params.set('limit', String(query.limit));
   if (query.search) params.set('search', query.search);
   if (query.status) params.set('status', query.status);
   if (query.niche) params.set('niche', query.niche);
+  if (query.source) params.set('source', query.source);
+  if (query.city) params.set('city', query.city);
+  if (query.organizationForm) params.set('organizationForm', query.organizationForm);
+  if (query.sourceActive !== undefined) params.set('sourceActive', String(query.sourceActive));
+  if (query.isBranch !== undefined) params.set('isBranch', String(query.isBranch));
+  if (query.onlyWithoutSite !== undefined) params.set('onlyWithoutSite', String(query.onlyWithoutSite));
   return adminRequest(`/api/v1/admin/companies?${params.toString()}`, paginatedCompaniesSchema);
 }
 
@@ -113,6 +139,14 @@ export async function updateCompanyRequest(id: string, body: unknown): Promise<C
     method: 'PATCH',
     body: JSON.stringify(body),
   });
+}
+
+export async function bulkUpdateCompanyStatusRequest(body: BulkCompanyStatusInput): Promise<number> {
+  const result = await adminRequest('/api/v1/admin/companies/bulk-status', bulkCompanyStatusResponseSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+  return result.updated;
 }
 
 export async function deleteCompanyRequest(id: string): Promise<void> {
@@ -152,6 +186,48 @@ export async function publishSiteRequest(id: string): Promise<Site> {
 
 export async function unpublishSiteRequest(id: string): Promise<Site> {
   return adminRequest(`/api/v1/admin/sites/${id}/unpublish`, siteSchema, {
+    method: 'POST',
+    body: '{}',
+  });
+}
+
+export async function getRegistryOverviewData(): Promise<OpsiImportOverview> {
+  return adminRequest('/api/v1/admin/registry/overview', opsiImportOverviewSchema);
+}
+
+export async function startRegistrySyncRequest(): Promise<OpsiSyncJob> {
+  return adminRequest('/api/v1/admin/registry/sync', opsiSyncJobSchema, {
+    method: 'POST',
+    body: JSON.stringify({ force: false }),
+  });
+}
+
+export async function cancelRegistrySyncRequest(id: string): Promise<OpsiSyncJob> {
+  return adminRequest(`/api/v1/admin/registry/sync-jobs/${id}/cancel`, opsiSyncJobSchema, {
+    method: 'POST',
+    body: '{}',
+  });
+}
+
+export async function getDemoGenerationJobsData(): Promise<DemoGenerationJob[]> {
+  return adminRequest('/api/v1/admin/generation-jobs', demoGenerationJobListSchema);
+}
+
+export async function getDemoGenerationJobData(id: string): Promise<DemoGenerationJobDetail> {
+  return adminRequest(`/api/v1/admin/generation-jobs/${id}`, demoGenerationJobDetailSchema);
+}
+
+export async function startDemoGenerationJobRequest(
+  body: StartDemoGenerationJobInput,
+): Promise<DemoGenerationJob> {
+  return adminRequest('/api/v1/admin/generation-jobs', demoGenerationJobSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function cancelDemoGenerationJobRequest(id: string): Promise<DemoGenerationJob> {
+  return adminRequest(`/api/v1/admin/generation-jobs/${id}/cancel`, demoGenerationJobSchema, {
     method: 'POST',
     body: '{}',
   });

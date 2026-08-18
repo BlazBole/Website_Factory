@@ -1,5 +1,7 @@
 import { buildApp } from './app.js';
 import { config } from './config.js';
+import { resumeDemoGenerationJobs } from './services/demo-generation-job-service.js';
+import { resumeOpsiSyncJobs } from './services/registry/opsi-sync-service.js';
 
 const app = await buildApp();
 
@@ -14,6 +16,8 @@ process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
+  await resumeOpsiSyncJobs();
+  await resumeDemoGenerationJobs();
 } catch (error) {
   app.log.error(error);
   process.exit(1);

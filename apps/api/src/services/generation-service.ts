@@ -3,6 +3,7 @@ import type {
   ContentProvider,
   GenerateSiteInput,
   Generation,
+  NicheClassificationMode,
   Site,
   Theme,
 } from '@website-factory/contracts';
@@ -10,12 +11,13 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { config } from '../config.js';
 import { db } from '../db/client.js';
 import { mapCompany, mapGeneration, mapSite } from '../db/mappers.js';
-import { companies, generations, sites } from '../db/schema.js';
+import { companies, generations, sites, type CompanyRow } from '../db/schema.js';
 import { estimateOpenAiCostUsd } from '../lib/cost.js';
 import { slugify } from '../lib/slug.js';
 import { createContentProvider } from './content/index.js';
+import { classifyNiche, type NicheClassification } from './registry/niche-classifier.js';
 
-const promptVersion = 'website-copy-v1';
+const promptVersion = 'website-copy-v2';
 
 export type GenerateSiteResult = {
   site: Site;
@@ -39,30 +41,88 @@ function safeCompanyStatus(current: CompanyStatus): CompanyStatus {
   return 'CONTENT_READY';
 }
 
+type ClassifiedCompany = {
+  row: CompanyRow;
+  classification: NicheClassification;
+};
+
+async function classifyCompanyRow(
+  row: CompanyRow,
+  mode: NicheClassificationMode,
+): Promise<ClassifiedCompany> {
+  if (row.nicheSource === 'manual' && row.niche !== 'generic' && mode !== 'openai') {
+    return {
+      row,
+      classification: {
+        niche: row.niche as NicheClassification['niche'],
+        confidence: Number(row.nicheConfidence),
+        source: 'manual',
+        reason: row.nicheReason ?? 'Niša je bila ročno določena.',
+        model: null,
+        inputTokens: 0,
+        outputTokens: 0,
+      },
+    };
+  }
+
+  const classification = await classifyNiche(row, mode);
+  const updatedRows = await db
+    .update(companies)
+    .set({
+      niche: classification.niche,
+      nicheConfidence: classification.confidence.toFixed(4),
+      nicheSource: classification.source,
+      nicheReason: classification.reason,
+      classifiedAt: new Date(),
+    })
+    .where(eq(companies.id, row.id))
+    .returning();
+  return { row: updatedRows[0] ?? row, classification };
+}
+
 export async function generateSiteForCompany(
   companyId: string,
   input: GenerateSiteInput = {},
 ): Promise<GenerateSiteResult> {
   const companyRows = await db.select().from(companies).where(eq(companies.id, companyId)).limit(1);
-  const companyRow = companyRows[0];
-  if (!companyRow) throw new Error('COMPANY_NOT_FOUND');
-
-  const existingSiteRows = await db.select().from(sites).where(eq(sites.companyId, companyId)).limit(1);
-  const existingSite = existingSiteRows[0] ?? null;
+  const initialCompanyRow = companyRows[0];
+  if (!initialCompanyRow) throw new Error('COMPANY_NOT_FOUND');
 
   const providerName: ContentProvider = input.provider ?? config.CONTENT_PROVIDER;
+  if (providerName === 'openai' && !config.OPENAI_API_KEY) {
+    throw new Error('OPENAI_API_KEY ni nastavljen. Za test uporabi ponudnika mock.');
+  }
+
+  const classificationMode: NicheClassificationMode = input.classificationMode ?? 'hybrid';
+  const classified = await classifyCompanyRow(initialCompanyRow, classificationMode);
+  const companyRow = classified.row;
+  const existingSiteRows = await db.select().from(sites).where(eq(sites.companyId, companyId)).limit(1);
+  const existingSite = existingSiteRows[0] ?? null;
   const theme: Theme = input.theme ?? ((existingSite?.theme as Theme | undefined) ?? 'slate');
-  const expectedModel = providerName === 'mock' ? 'deterministic-template-v1' : config.OPENAI_MODEL;
+  const expectedModel = providerName === 'mock' ? 'deterministic-template-v2' : config.OPENAI_MODEL;
   const company = mapCompany(companyRow);
   const requestPayload = {
     companyFacts: {
       legalName: company.legalName,
       displayName: company.displayName,
       niche: company.niche,
+      nicheSource: company.nicheSource,
       city: company.city,
+      addressLine1: company.addressLine1,
+      organizationForm: company.organizationForm,
       countryCode: company.countryCode,
     },
     theme,
+    classificationMode,
+    classification: {
+      niche: classified.classification.niche,
+      confidence: classified.classification.confidence,
+      source: classified.classification.source,
+      reason: classified.classification.reason,
+      model: classified.classification.model,
+      inputTokens: classified.classification.inputTokens,
+      outputTokens: classified.classification.outputTokens,
+    },
   };
 
   const generationRows = await db
@@ -83,10 +143,9 @@ export async function generateSiteForCompany(
   try {
     const provider = createContentProvider(providerName);
     const result = await provider.generate({ company, theme });
-    const estimatedCostUsd =
-      result.provider === 'openai'
-        ? estimateOpenAiCostUsd(result.usage.inputTokens, result.usage.outputTokens)
-        : 0;
+    const totalInputTokens = result.usage.inputTokens + classified.classification.inputTokens;
+    const totalOutputTokens = result.usage.outputTokens + classified.classification.outputTokens;
+    const estimatedCostUsd = estimateOpenAiCostUsd(totalInputTokens, totalOutputTokens);
 
     const slug = existingSite?.slug ?? (await uniqueSlug(company.displayName ?? company.legalName, companyId));
     const generatedAt = new Date();
@@ -133,8 +192,8 @@ export async function generateSiteForCompany(
           provider: result.provider,
           model: result.model,
           status: 'SUCCEEDED',
-          inputTokens: result.usage.inputTokens,
-          outputTokens: result.usage.outputTokens,
+          inputTokens: totalInputTokens,
+          outputTokens: totalOutputTokens,
           estimatedCostUsd: estimatedCostUsd.toFixed(8),
           responsePayload: result.content,
           completedAt: generatedAt,
@@ -154,7 +213,6 @@ export async function generateSiteForCompany(
 
       const completedGeneration = completedGenerationRows[0];
       if (!completedGeneration) throw new Error('Generation update did not return a row.');
-
       return { siteRow, completedGeneration };
     });
 

@@ -2,42 +2,134 @@
 
 ## Migracije
 
-Migrator pregleda `database/migrations/*.sql` po abecednem vrstnem redu. Za vsako datoteko izračuna SHA-256 in jo zabeleži v `schema_migrations`.
+Migrator bere `database/migrations/*.sql` po abecednem vrstnem redu, izračuna SHA-256 in zapis shrani v `schema_migrations`.
 
 Pravila:
 
 - izvedene migracije ne spreminjaj,
-- vsaka nova sprememba dobi novo številko,
-- migracija naj bo transakcijska,
-- za velike indekse v produkciji načrtuj ločen postopek z `CONCURRENTLY`.
+- dodaj novo oštevilčeno migracijo,
+- pred `docker compose down -v` naredi backup,
+- `004_opsi_registry_v2.sql` je namenoma številčena 004 zaradi združljivosti z morebitnimi prejšnjimi lokalnimi eksperimenti.
 
-Primer nove migracije:
+## Tabele
 
-```sql
--- database/migrations/002_add_lead_score.sql
-ALTER TABLE companies
-ADD COLUMN lead_score integer
-CHECK (lead_score BETWEEN 0 AND 100);
-
-CREATE INDEX companies_lead_score_idx
-ON companies (lead_score DESC)
-WHERE lead_score IS NOT NULL;
+```text
+companies
+sites
+generations
+opsi_sync_jobs
+demo_generation_jobs
+demo_generation_items
+schema_migrations
 ```
 
-## Pregled tabel
-
-```sql
-\dt
-\d companies
-\d sites
-\d generations
-```
-
-## Celoten pregled podjetja
+## OPSI podjetja
 
 ```sql
 SELECT
-  c.id,
+  registration_number,
+  legal_name,
+  hseid,
+  organization_form,
+  registration_authority,
+  address_line_1,
+  postal_code,
+  city,
+  is_branch,
+  source_active,
+  niche,
+  niche_source,
+  status
+FROM companies
+WHERE source = 'opsi_prs'
+ORDER BY legal_name
+LIMIT 100;
+```
+
+## Števci registra
+
+```sql
+SELECT
+  count(*) AS all_opsi,
+  count(*) FILTER (WHERE source_active) AS active,
+  count(*) FILTER (WHERE NOT source_active) AS inactive,
+  count(*) FILTER (WHERE is_branch) AS branches
+FROM companies
+WHERE source = 'opsi_prs';
+```
+
+## Zadnja sinhronizacija
+
+```sql
+SELECT
+  status,
+  processed_rows,
+  inserted_count,
+  updated_count,
+  skipped_count,
+  failed_count,
+  deactivated_count,
+  downloaded_bytes,
+  started_at,
+  completed_at,
+  error_message
+FROM opsi_sync_jobs
+ORDER BY created_at DESC
+LIMIT 10;
+```
+
+## Podjetja brez demo strani
+
+```sql
+SELECT c.id, c.legal_name, c.city, c.niche, c.status
+FROM companies c
+LEFT JOIN sites s ON s.company_id = c.id
+WHERE c.source = 'opsi_prs'
+  AND c.source_active = true
+  AND c.is_branch = false
+  AND s.id IS NULL
+ORDER BY c.legal_name;
+```
+
+## Batch opravila
+
+```sql
+SELECT
+  id,
+  status,
+  selection_mode,
+  requested_count,
+  processed_count,
+  succeeded_count,
+  failed_count,
+  skipped_count,
+  provider,
+  classification_mode,
+  created_at,
+  completed_at
+FROM demo_generation_jobs
+ORDER BY created_at DESC;
+```
+
+## Napake v batchu
+
+```sql
+SELECT
+  i.status,
+  c.legal_name,
+  i.error_message,
+  i.completed_at
+FROM demo_generation_items i
+JOIN companies c ON c.id = i.company_id
+WHERE i.job_id = 'JOB_UUID'
+  AND i.status IN ('FAILED', 'SKIPPED')
+ORDER BY i.created_at;
+```
+
+## Generirani demo prikaz
+
+```sql
+SELECT
   c.legal_name,
   c.niche,
   c.status AS company_status,
@@ -47,64 +139,26 @@ SELECT
   s.model,
   s.generated_at
 FROM companies c
-LEFT JOIN sites s ON s.company_id = c.id
-ORDER BY c.created_at DESC;
+JOIN sites s ON s.company_id = c.id
+ORDER BY s.generated_at DESC;
 ```
 
-## Zadnja uspešna generacija na podjetje
-
-```sql
-SELECT DISTINCT ON (g.company_id)
-  g.company_id,
-  c.legal_name,
-  g.provider,
-  g.model,
-  g.input_tokens,
-  g.output_tokens,
-  g.estimated_cost_usd,
-  g.completed_at
-FROM generations g
-JOIN companies c ON c.id = g.company_id
-WHERE g.status = 'SUCCEEDED'
-ORDER BY g.company_id, g.completed_at DESC;
-```
-
-## Dnevna poraba
+## AI poraba
 
 ```sql
 SELECT
-  date_trunc('day', created_at) AS day,
-  count(*) FILTER (WHERE status = 'SUCCEEDED') AS succeeded,
-  count(*) FILTER (WHERE status = 'FAILED') AS failed,
+  provider,
+  model,
+  count(*) AS generations,
   sum(input_tokens) AS input_tokens,
   sum(output_tokens) AS output_tokens,
   sum(estimated_cost_usd) AS estimated_cost_usd
 FROM generations
-GROUP BY 1
-ORDER BY 1 DESC;
+GROUP BY provider, model
+ORDER BY estimated_cost_usd DESC;
 ```
 
-## JSONB pregled naslovov
-
-```sql
-SELECT
-  slug,
-  content #>> '{hero,headline}' AS headline,
-  content #>> '{seo,title}' AS seo_title
-FROM sites
-WHERE content IS NOT NULL
-ORDER BY updated_at DESC;
-```
-
-## JSONB iskanje storitve
-
-```sql
-SELECT slug, content
-FROM sites
-WHERE content @? '$.services[*] ? (@.title like_regex "plač" flag "i")';
-```
-
-## Varnostna kopija lokalne baze
+## Backup
 
 ```bash
 docker compose exec -T postgres pg_dump \
@@ -113,7 +167,7 @@ docker compose exec -T postgres pg_dump \
   --format=custom > website_factory.dump
 ```
 
-Obnova v prazno bazo:
+Obnova:
 
 ```bash
 cat website_factory.dump | docker compose exec -T postgres pg_restore \

@@ -23,6 +23,7 @@ Hard rules:
 - Do not use markdown.
 - Keep the tone professional, clear, local, and suitable for a small Slovenian business.
 - The content is a sales demo that must be approved by the business before production use.
+- Public registry data proves identity and address only; it does not prove that every conventional service is offered.
 `;
 
 export class OpenAiWebsiteContentProvider implements WebsiteContentProvider {
@@ -47,6 +48,10 @@ export class OpenAiWebsiteContentProvider implements WebsiteContentProvider {
             legalName: context.company.legalName,
             displayName: context.company.displayName,
             niche: context.company.niche,
+            nicheReason: context.company.nicheReason,
+            organizationForm: context.company.organizationForm,
+            addressLine1: context.company.addressLine1,
+            postalCode: context.company.postalCode,
             city: context.company.city,
             countryCode: context.company.countryCode,
           },

@@ -1,228 +1,324 @@
-# Website Factory MVP
+# Website Factory MVP — OPSI Registry Edition
 
-Lokalni, razširljiv MVP za pripravo personaliziranih demo spletnih strani za mala podjetja.
+Lokalni Website Factory, ki prenese javni CSV Poslovnega registra Slovenije z OPSI, ga pretočno sinhronizira v PostgreSQL ter omogoča izbor podjetij in vztrajno batch generiranje demo spletnih strani.
 
-Sistem omogoča:
+Glavni tok:
 
-- vnos in urejanje podjetij v adminu,
-- filtriranje leadov po niši in statusu,
-- generiranje strukturirane spletne vsebine,
-- brezplačno generiranje z determinističnimi predlogami (`mock`),
-- izbirno generiranje z OpenAI Responses API,
-- merjenje vhodnih/izhodnih tokenov in ocenjenega stroška,
-- javni demo na naslovu `/demo/:slug`,
-- urejanje in validiranje generiranega JSON-a,
-- objavo oziroma umik demo strani,
-- Swagger/OpenAPI dokumentacijo REST API-ja,
-- PostgreSQL migracije, seed podatke, teste in smoke test.
+```text
+javni OPSI PRS CSV
+        ↓
+streaming UTF-16 parser
+        ↓
+normalizacija + UPSERT po matični številki
+        ↓
+PostgreSQL register podjetij
+        ↓
+filtri / označena podjetja / vsa aktivna podjetja
+        ↓
+pravila ali AI klasifikator niše
+        ↓
+mock ali OpenAI generator vsebine
+        ↓
+sites.content JSONB
+        ↓
+/demo/:slug + prodajni statusi
+```
 
-> **Pomembno:** to je lokalni MVP. Demo strani so označene kot neuradni koncept in imajo `noindex`. Pred uporabo v produkciji dodaj pravo prijavo v admin, omejevanje zahtevkov, varno upravljanje skrivnosti, varnostne kopije in pravni pregled kontaktiranja podjetij.
+Za prenos registra **ne potrebuješ AJPES REST računa, uporabniškega imena, gesla ali API tokena**. Modul uporablja javno CSV datoteko, objavljeno na portalu OPSI:
+
+```text
+https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748/resource/beb70929-3d0d-41c6-9af2-25d525d906d3/download/opsiprs.csv
+```
+
+## Funkcionalnosti
+
+- pretočni prenos velikega UTF-16LE CSV-ja brez nalaganja celotne datoteke v pomnilnik,
+- UPSERT podjetij po matični številki,
+- ponovna sinhronizacija brez podvajanja podjetij,
+- ohranitev ročno dodanih kontaktov, opomb, prodajnega statusa in ročno izbrane niše,
+- označitev zapisov, ki jih v naslednjem uspešnem snapshotu ni več,
+- iskanje po nazivu, kraju in matični številki,
+- filtri po viru, statusu, niši, kraju, pravni obliki, aktivnosti in podružnicah,
+- izbor podjetij na trenutni strani,
+- generiranje trenutnega filtriranega izbora,
+- varno generiranje vseh aktivnih OPSI podjetij z izrecno potrditvijo,
+- vztrajna PostgreSQL batch opravila z napredkom, preklicem in nadaljevanjem po restartu API-ja,
+- lokalna klasifikacija niše brez stroška,
+- izbirni OpenAI classifier kot fallback ali kot edini classifier,
+- brezplačni deterministični `mock` generator vsebine,
+- izbirni OpenAI generator strukturirane vsebine,
+- javne `noindex` demo strani,
+- ročno urejanje generiranega JSON-a,
+- prodajni statusi `NEW`, `QUALIFIED`, `CONTENT_READY`, `READY_FOR_OUTREACH`, `CONTACTED`, `WON`, `LOST`,
+- Swagger REST dokumentacija,
+- DBeaver/PostgreSQL pregled vseh podatkov in opravil.
+
+## Pomembna omejitev vira
+
+OPSI CSV vsebuje registrska dejstva: matično številko, popolno ime, HSEID, pravnoorganizacijsko obliko, registrski organ in naslov. Ne vsebuje SKD dejavnosti, e-pošte, telefona ali spletne strani.
+
+Zato sistem nišo najprej ocenjuje iz naziva podjetja. Pri nejasnem nazivu uporabi `generic`. Kontaktne podatke lahko pozneje dopolniš ročno; sinhronizacija jih ne prepiše.
 
 ---
 
 ## 1. Arhitektura
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
-│                         Brskalnik                            │
-│                                                              │
-│  /admin                 /demo/:slug                          │
-│  upravljanje            javni noindex preview                │
-└───────────────┬───────────────────────┬──────────────────────┘
-                │                       │
-                ▼                       ▼
-┌──────────────────────────────────────────────────────────────┐
-│                   Next.js 16 App Router                      │
-│                                                              │
-│  Server Components  ·  Server Actions  ·  admin UI           │
-│  Skrivni ADMIN_API_KEY ostane na strežniku                   │
-└──────────────────────────────┬───────────────────────────────┘
-                               │ REST/JSON
-                               ▼
-┌──────────────────────────────────────────────────────────────┐
-│                       Fastify REST API                       │
-│                                                              │
-│  companies · sites · generations · dashboard · OpenAPI       │
-│  Zod validacija · Drizzle ORM · API-key zaščita admin poti    │
-└───────────────┬─────────────────────────────┬────────────────┘
-                │                             │
-                ▼                             ▼
-┌────────────────────────────┐   ┌─────────────────────────────┐
-│       PostgreSQL 18        │   │     Content provider        │
-│                            │   │                             │
-│ companies                  │   │ mock: 0 EUR                 │
-│ sites (JSONB content)      │   │ openai: izbirni API         │
-│ generations + token usage  │   │                             │
-└────────────────────────────┘   └─────────────────────────────┘
+┌────────────────────────────────────────────────────────────────┐
+│ Next.js admin                                                  │
+│                                                                │
+│ /admin/registry          prenos in napredek OPSI synca          │
+│ /admin/companies         filtri, izbor, statusi, batch start    │
+│ /admin/generation-jobs   napredek generiranja                   │
+│ /admin/sites             pregled in urejanje strani             │
+│ /demo/:slug              javni noindex preview                  │
+└───────────────────────────────┬────────────────────────────────┘
+                                │ REST/JSON
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│ Fastify API                                                    │
+│                                                                │
+│ OPSI sync worker                                               │
+│ company registry service                                      │
+│ niche classifier: rules → optional OpenAI                     │
+│ persistent demo generation worker                             │
+│ mock/OpenAI content providers                                 │
+└───────────────┬───────────────────────────────┬────────────────┘
+                │                               │
+                ▼                               ▼
+┌──────────────────────────────┐    ┌────────────────────────────┐
+│ PostgreSQL 18                │    │ Zunanji viri               │
+│                              │    │                            │
+│ companies                    │    │ javni OPSI PRS CSV         │
+│ sites                        │    │ OpenAI API — izbirno       │
+│ generations                  │    │                            │
+│ opsi_sync_jobs               │    └────────────────────────────┘
+│ demo_generation_jobs         │
+│ demo_generation_items        │
+└──────────────────────────────┘
 ```
 
-Podrobnejše odločitve in pot nadgradnje so v [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Podrobnosti so v [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) in [docs/OPSI_REGISTRY.md](docs/OPSI_REGISTRY.md).
 
 ---
 
-## 2. Izbrane tehnologije
+## 2. Tehnologije
 
-| Sloj | Tehnologija | Namen |
-|---|---|---|
-| Monorepo | npm workspaces | En repozitorij za API, web in skupne pogodbe |
-| Frontend | Next.js 16, React 19 | Admin, server actions in javni demo prikaz |
-| Backend | Fastify 5 | Hiter, tipiziran REST API |
-| Validacija | Zod 4 | Enake pogodbe v API-ju, UI-ju in AI odgovoru |
-| ORM | Drizzle ORM | Tipizirane PostgreSQL poizvedbe brez težkega abstrakcijskega sloja |
-| Baza | PostgreSQL 18 | Relacijski podatki, JSONB za strukturirano spletno vsebino |
-| AI | Mock ali OpenAI Responses API | Mock za brezplačni razvoj, OpenAI po potrebi |
-| Dokumentacija API | Swagger UI / OpenAPI | Interaktivno testiranje endpointov |
-| Lokalno okolje | Docker Compose | Baza, migracije, seed, API in web z enim ukazom |
-| Screenshot | Playwright | Zajem celotne demo strani za prodajni preview |
+| Sloj | Tehnologija |
+|---|---|
+| Monorepo | npm workspaces |
+| Frontend | Next.js 16, React 19 |
+| Backend | Fastify 5, TypeScript |
+| Validacija | Zod 4 |
+| ORM | Drizzle ORM |
+| Baza | PostgreSQL 18 |
+| Register | javni OPSI PRS CSV |
+| AI | OpenAI Responses API — izbirno |
+| Brezplačni generator | deterministični mock provider |
+| Lokalno okolje | Docker Compose |
+| API dokumentacija | Swagger/OpenAPI |
+| Screenshot in statični izvoz | Playwright + lasten exporter |
 
-Za MVP namenoma ni Redis-a, queue workerja, Kubernetes-a ali mikroservisov. Generiranje je sinhrono in običajno kratko. Ko obseg to zahteva, se ista metoda lahko prestavi v worker brez spremembe podatkovnega modela.
+Za MVP ni potreben Redis. Sync in batch opravila imajo vztrajno stanje v PostgreSQL-u, worker pa teče v API procesu.
 
 ---
 
-## 3. Najhitrejši zagon: vse v Dockerju
+## 3. Zagon z Dockerjem
 
 ### Predpogoji
 
-- Docker Engine oziroma Docker Desktop z ukazom `docker compose`
-- prosti porti `3000`, `4000` in `5432`
+- Docker Desktop oziroma Docker Engine,
+- Docker Compose,
+- prosti porti `3000`, `4000` in `5432` oziroma spremenjeni porti v `.env`.
 
-### Koraki
+### Prvi zagon
+
+```powershell
+copy .env.example .env
+docker compose up -d --build
+```
+
+Na macOS/Linux:
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up -d --build
 ```
 
-Ob prvem zagonu Compose:
+Preveri:
 
-1. zažene PostgreSQL,
-2. počaka na uspešen health check,
-3. izvede SQL migracije,
-4. idempotentno doda tri testna podjetja,
-5. z brezplačnim mock generatorjem pripravi tri demo strani,
-6. zažene REST API,
-7. zažene Next.js admin in javne preview strani.
+```powershell
+docker compose ps
+```
+
+Pričakovano:
+
+```text
+postgres   Up (healthy)
+api        Up (healthy)
+web        Up
+db-init    Exited (0)
+```
+
+`db-init` z `Exited (0)` je normalen: izvedel je migracije in seed ter se zaključil.
 
 ### Naslovi
 
-| Storitev | Naslov |
+| Funkcija | Naslov |
 |---|---|
 | Admin | `http://localhost:3000/admin` |
+| OPSI register | `http://localhost:3000/admin/registry` |
 | Podjetja | `http://localhost:3000/admin/companies` |
+| Batch opravila | `http://localhost:3000/admin/generation-jobs` |
 | Demo strani | `http://localhost:3000/admin/sites` |
-| Primer demo strani | `http://localhost:3000/demo/studio-bilanca` |
-| REST API | `http://localhost:4000` |
-| Swagger UI | `http://localhost:4000/docs` |
-| Health check | `http://localhost:4000/health` |
+| Swagger | `http://localhost:4000/docs` |
+| Health | `http://localhost:4000/health` |
 
-Seed ustvari tudi:
+### Ustavitev
 
-- `/demo/elektro-kovac`
-- `/demo/frizerski-studio-maja`
-
-### Preverjanje sistema
-
-V drugem terminalu:
-
-```bash
-npm run smoke
-```
-
-Smoke test preveri bazo prek API-ja, admin, javni endpoint in demo stran.
-
-### Ustavitev in ponovni zagon
-
-```bash
+```powershell
 docker compose down
-docker compose up
 ```
 
-Podatki ostanejo v Docker volume-u.
-
-### Popoln reset baze
-
-```bash
-docker compose down -v --remove-orphans
-docker compose up --build
-```
-
-Ukaz `-v` trajno odstrani lokalni PostgreSQL volume.
+Ne uporabi `docker compose down -v`, razen kadar želiš namenoma izbrisati celotno lokalno bazo.
 
 ---
 
-## 4. Lokalni razvoj: PostgreSQL v Dockerju, API in web na računalniku
+## 4. Prvi dejanski workflow
 
-Ta način omogoča hot reload za backend in frontend.
+### Korak 1 — sinhroniziraj register
 
-### Predpogoji
-
-- Node.js 24+
-- npm 10+
-- Docker samo za PostgreSQL
-
-### Koraki
-
-```bash
-cp .env.example .env
-npm install
-
-docker compose up -d postgres
-npm run db:migrate
-npm run db:seed
-npm run dev
-```
-
-`npm run dev` hkrati zažene:
-
-- Fastify API na `http://localhost:4000`,
-- Next.js na `http://localhost:3000`.
-
-Root skripta prebere `.env` in spremenljivke posreduje obema procesoma. Privzeti `DATABASE_URL` ustreza podatkom iz `.env.example`:
+Odpri:
 
 ```text
-postgresql://website_factory:website_factory@localhost:5432/website_factory
+http://localhost:3000/admin/registry
 ```
 
-Če spremeniš uporabnika, geslo, port ali ime baze, dodaj v `.env` tudi izrecni `DATABASE_URL`:
+Klikni **Sinhroniziraj OPSI CSV**.
 
-```dotenv
-DATABASE_URL=postgresql://user:password@localhost:5432/database
+Worker v ozadju:
+
+1. prenese CSV,
+2. ga dekodira kot UTF-16LE,
+3. preveri glavo,
+4. normalizira vrstice,
+5. v batchih izvede PostgreSQL UPSERT,
+6. lokalno določi začetno nišo,
+7. po uspešnem celotnem uvozu označi stare OPSI zapise kot neaktivne.
+
+Stran se med izvajanjem samodejno osvežuje. Prvi uvoz lahko traja nekaj minut, odvisno od računalnika, diska, omrežja in Docker Desktop nastavitev.
+
+### Korak 2 — preglej in filtriraj podjetja
+
+Odpri:
+
+```text
+http://localhost:3000/admin/companies?source=opsi_prs
 ```
+
+Na voljo so filtri za:
+
+- naziv, kraj ali matično številko,
+- prodajni status,
+- nišo,
+- kraj,
+- pravnoorganizacijsko obliko,
+- aktivnost v zadnjem snapshotu,
+- podružnice,
+- podjetja brez demo strani.
+
+### Korak 3 — izberi način generiranja
+
+#### A. Označena podjetja
+
+Označi podjetja na trenutni strani in klikni **Generiraj označene**.
+
+#### B. Celoten filtriran rezultat
+
+Nastavi filtre, v razdelku **Ustvari batch opravilo** izberi `Trenutni filtrirani rezultat` in nastavi omejitev, na primer `50`.
+
+#### C. Vsa aktivna OPSI podjetja
+
+Izberi `Vsa aktivna OPSI podjetja`. Če odstraniš številčno omejitev, moraš vpisati:
+
+```text
+GENERIRAJ VSE
+```
+
+To je namerna varovalka pred nenamernim zagonom več sto tisoč generacij.
+
+### Korak 4 — spremljaj napredek
+
+Odpri:
+
+```text
+http://localhost:3000/admin/generation-jobs
+```
+
+Opravilo hrani:
+
+- materializiran seznam podjetij,
+- trenutno podjetje,
+- uspešne, neuspešne in preskočene elemente,
+- konfiguracijo providerja, teme in classifierja,
+- možnost preklica.
+
+Če se API container med batchom ponovno zažene, se nezaključeno aktivno opravilo nadaljuje.
+
+### Korak 5 — upravljaj stran in prodajni status
+
+Demo se prikaže:
+
+- v seznamu **Podjetja**,
+- na podrobnostih posameznega podjetja,
+- v zavihku **Demo strani**,
+- na javnem naslovu `/demo/:slug`.
+
+Po uspešni generaciji se status podjetja nastavi na `CONTENT_READY`, razen če je podjetje že `CONTACTED`, `WON` ali `LOST`.
 
 ---
 
-## 5. Uporaba brez AI stroška
+## 5. Klasifikacija niš
 
-Privzeta nastavitev je:
+Podprte začetne niše:
+
+```text
+accounting, electrician, hairdresser, car_service, construction,
+plumbing, cleaning, landscaping, carpentry, transport, hospitality,
+legal, health, consulting, it_services, real_estate, retail, generic
+```
+
+Načini:
+
+| Način | Delovanje | AI strošek |
+|---|---|---:|
+| `rules` | samo lokalni regex/keyword classifier | 0 |
+| `hybrid` | najprej pravila; OpenAI samo pri `generic`, če je ključ nastavljen | običajno majhen |
+| `openai` | vedno uporabi AI classifier | za vsako podjetje |
+
+Ročno izbrana niša se pri prihodnjih OPSI syncih ohrani. Pri generiranju jo hibridni način prav tako ohrani; `openai` jo lahko namenoma ponovno klasificira.
+
+Ker register ne vsebuje SKD dejavnosti, klasifikacija iz naziva ni vedno zanesljiva. Pri nejasnem nazivu je pravilen rezultat `generic`, ne izmišljena specializirana niša.
+
+---
+
+## 6. Vsebina: brezplačna predloga ali OpenAI
+
+Privzeto:
 
 ```dotenv
 CONTENT_PROVIDER=mock
 OPENAI_API_KEY=
 ```
 
-Mock provider:
+`mock` provider:
 
-- ne kliče zunanjega API-ja,
-- porabi `0` tokenov,
-- je determinističen,
-- pripravi vsebino za računovodstvo, elektro storitve, frizerstvo in splošne storitve,
-- omogoča razvoj celotnega procesa brez stroška.
+- nima API stroška,
+- generira strukturiran in veljaven JSON,
+- je primeren za testiranje velikih batchov,
+- uporablja konservativna besedila in demo opozorilo.
 
-V adminu:
-
-1. odpri **Podjetja**,
-2. dodaj podjetje,
-3. izberi nišo in temo,
-4. klikni **Generiraj demo**,
-5. odpri javni preview,
-6. po potrebi uredi strukturirani JSON,
-7. po ročnem pregledu označi stran kot objavljeno.
-
----
-
-## 6. Izbirni OpenAI način
-
-V `.env` nastavi:
+Za OpenAI:
 
 ```dotenv
 OPENAI_API_KEY=sk-...
@@ -230,410 +326,279 @@ OPENAI_MODEL=gpt-5.6-luna
 CONTENT_PROVIDER=mock
 ```
 
-Nato ponovno ustvari storitve:
+Nato ponovno zgradi API in web:
 
-```bash
-docker compose up -d --build --force-recreate db-init api web
+```powershell
+docker compose up -d --build --force-recreate api web
 ```
 
-Ko je ključ na voljo, se v adminu poleg mock ponudnika prikaže tudi **OpenAI**. Ponudnika izbiraš za vsako generacijo posebej. `CONTENT_PROVIDER` je samo privzeta vrednost za API klice, ki ponudnika ne določijo.
+Provider vsebine in classifier sta neodvisna. Primeri:
 
-Sistem od modela zahteva strogo strukturiran odgovor in ga validira z isto `websiteContentSchema`, ki jo uporablja frontend. Prompt prepoveduje izmišljanje:
-
-- let izkušenj,
-- števila strank ali zaposlenih,
-- certifikatov in licenc,
-- cen,
-- odpiralnega časa,
-- referenc, nagrad in ocen,
-- obljub ali garancij.
-
-Vsaka generacija se zapiše v tabelo `generations` z:
-
-- modelom in ponudnikom,
-- statusom,
-- številom vhodnih in izhodnih tokenov,
-- oceno stroška,
-- različico prompta,
-- napako, če je bila generacija neuspešna.
-
-Cene niso zakodirane v aplikaciji. Nastavljive so v `.env`:
-
-```dotenv
-OPENAI_INPUT_USD_PER_MILLION=0.20
-OPENAI_OUTPUT_USD_PER_MILLION=1.20
+```text
+rules classifier + mock content        0 AI klicev
+hybrid classifier + mock content       AI samo pri nejasnih nazivih
+rules classifier + OpenAI content      1 AI klic na demo
+openai classifier + OpenAI content     2 AI klica na demo
 ```
 
-Tako lahko oceno stroška popraviš brez spremembe kode, če se cenik spremeni.
+Pri testiranju OpenAI vedno začni z majhnim batchom, npr. 5 ali 10 podjetij.
 
 ---
 
-## 7. Glavni ukazi
+## 7. Konfiguracija registra
+
+```dotenv
+OPSI_PRS_CSV_URL=https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748/resource/beb70929-3d0d-41c6-9af2-25d525d906d3/download/opsiprs.csv
+OPSI_IMPORT_BATCH_SIZE=500
+OPSI_IMPORT_TIMEOUT_MS=7200000
+OPSI_IMPORT_USER_AGENT=WebsiteFactoryMVP/0.2
+OPSI_MIN_EXPECTED_ROWS=100000
+AI_NICHE_MIN_CONFIDENCE=0.72
+```
+
+`OPSI_MIN_EXPECTED_ROWS` je varnostna meja. Če bi vir nenadoma vrnil napačno ali skoraj prazno datoteko, sync pade pred korakom, ki označuje stare zapise kot neaktivne.
+
+---
+
+## 8. PostgreSQL model
+
+### `companies`
+
+Poleg prvotnih polj vsebuje:
+
+```text
+source_id
+hseid
+organization_form
+registration_authority
+street
+house_number
+house_number_addition
+settlement
+post_office
+is_branch
+source_active
+source_last_seen_at
+source_removed_at
+source_sync_id
+source_row_hash
+imported_at
+niche_confidence
+niche_source
+niche_reason
+classified_at
+```
+
+OPSI upravlja registrsko identiteto in naslov. Ročna polja, kot so kontakt, spletna stran, niša, opombe in prodajni status, ostanejo ohranjena.
+
+### `opsi_sync_jobs`
+
+Vztrajna revizijska sled vsake sinhronizacije:
+
+```text
+status, URL, ETag, Last-Modified, velikost,
+preneseni bajti, obdelane vrstice,
+insert/update/skip/fail/deactivate števci,
+napaka, začetek, konec, preklic
+```
+
+### `demo_generation_jobs`
+
+Konfiguracija in napredek batch generiranja.
+
+### `demo_generation_items`
+
+Materializiran seznam podjetij za posamezen job. Zaradi tega sprememba filtrov po zagonu ne spremeni že začetega opravila.
+
+### `sites` in `generations`
+
+Ostaneta osrednji tabeli za demo vsebino, status strani, token usage in revizijsko sled.
+
+Migracije:
+
+```text
+database/migrations/001_initial.sql
+database/migrations/004_opsi_registry_v2.sql
+```
+
+Številka `004` je namerna: izogne se konfliktu z morebitnimi eksperimentalnimi migracijami, ki so bile lokalno izvedene pred to različico.
+
+---
+
+## 9. DBeaver povezava
+
+```text
+Host: localhost
+Port: 5432
+Database: website_factory
+Username: website_factory
+Password: website_factory
+```
+
+Uporabne poizvedbe:
+
+```sql
+SELECT
+  legal_name,
+  registration_number,
+  organization_form,
+  city,
+  niche,
+  niche_source,
+  status,
+  source_active
+FROM companies
+WHERE source = 'opsi_prs'
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+```sql
+SELECT *
+FROM opsi_sync_jobs
+ORDER BY created_at DESC;
+```
+
+```sql
+SELECT
+  j.status,
+  j.requested_count,
+  j.processed_count,
+  j.succeeded_count,
+  j.failed_count,
+  j.skipped_count,
+  j.created_at
+FROM demo_generation_jobs j
+ORDER BY j.created_at DESC;
+```
+
+Več primerov je v [database/queries/opsi_registry.sql](database/queries/opsi_registry.sql).
+
+---
+
+## 10. REST API
+
+Glavne nove poti:
+
+| Metoda | Pot | Namen |
+|---|---|---|
+| `GET` | `/api/v1/admin/registry/overview` | stanje registra in zadnji sync |
+| `POST` | `/api/v1/admin/registry/sync` | zagon OPSI CSV synca |
+| `GET` | `/api/v1/admin/registry/sync-jobs/:id` | napredek synca |
+| `POST` | `/api/v1/admin/registry/sync-jobs/:id/cancel` | preklic synca |
+| `PATCH` | `/api/v1/admin/companies/bulk-status` | status označenih podjetij |
+| `GET` | `/api/v1/admin/generation-jobs` | zgodovina batchov |
+| `POST` | `/api/v1/admin/generation-jobs` | zagon batcha |
+| `GET` | `/api/v1/admin/generation-jobs/:id` | napredek in elementi |
+| `POST` | `/api/v1/admin/generation-jobs/:id/cancel` | preklic batcha |
+
+Swagger:
+
+```text
+http://localhost:4000/docs
+```
+
+Primeri so v [docs/API_EXAMPLES.md](docs/API_EXAMPLES.md).
+
+---
+
+## 11. Razvojni ukazi
 
 ```bash
-npm run dev          # API + web s hot reloadom
-npm run build        # produkcijski build obeh aplikacij
-npm run check        # typecheck + testi + build
-npm run typecheck    # TypeScript pregled vseh workspaces
-npm run test         # Vitest testi
-npm run db:migrate   # izvedi manjkajoče SQL migracije
-npm run db:seed      # idempotentni testni podatki
-npm run smoke        # preveri zagnani API, admin in demo
-npm run screenshot -- http://localhost:3000/demo/studio-bilanca screenshots/demo.png
+npm run typecheck
+npm run test
+npm run build
+npm run check
+npm run smoke
+npm run dev
 npm run export:static -- studio-bilanca
 ```
 
-Enakovredni Make cilji:
+Pri običajnem Docker delu:
 
-```bash
-make up
-make down
-make reset
-make logs
-make test
-make typecheck
-make smoke
+```powershell
+docker compose up -d
+docker compose logs -f api
+docker compose down
 ```
 
-Za prvi Playwright screenshot je lahko potrebna namestitev brskalnika:
+Po spremembi backend/frontend kode:
 
-```bash
-npx playwright install chromium
+```powershell
+docker compose up -d --build
 ```
 
-### Statični HTML/CSS/JS izvoz
+---
 
-Ko API deluje, lahko katerikoli demo pretvoriš v samostojen statični paket:
+## 12. Statični izvoz
 
 ```bash
-npm run export:static -- studio-bilanca
+npm run export:static -- SLUG
 ```
 
 Rezultat:
 
 ```text
-exports/studio-bilanca/
+exports/SLUG/
 ├── index.html
 ├── styles.css
 ├── script.js
 └── site.json
 ```
 
-Privzeti izvoz ostane označen kot demo in vsebuje `noindex`. Šele po dejanski potrditvi podjetja stran v adminu označi kot `PUBLISHED`, nato pa lahko izrecno uporabiš:
+Demo izvoz ostane označen in `noindex`. Za potrjeno, v adminu objavljeno stran:
 
 ```bash
-npm run export:static -- studio-bilanca --approved
-```
-
-Za drugo ciljno mapo ali API:
-
-```bash
-npm run export:static -- studio-bilanca \
-  --out=/tmp/studio-bilanca \
-  --api=http://localhost:4000
-```
-
-Mapo lahko odpreš z običajnim statičnim strežnikom:
-
-```bash
-cd exports/studio-bilanca
-python3 -m http.server 8080
-```
-
-Zastavica `--approved` je zavrnjena, dokler stran ni `PUBLISHED`. Izvoz ni WordPress tema, vendar je čist HTML/CSS/JS in je primeren za statično gostovanje ali kot osnova prihodnjega WordPress adapterja.
-
----
-
-## 8. REST API
-
-Admin endpointi uporabljajo header:
-
-```http
-x-admin-api-key: vrednost-iz-ADMIN_API_KEY
-```
-
-Next.js ga dodaja samo na strežniški strani. Ključ se ne pošlje v browser JavaScript.
-
-### Glavni endpointi
-
-| Metoda | Pot | Namen |
-|---|---|---|
-| `GET` | `/health` | API in baza health check |
-| `GET` | `/api/v1/admin/dashboard` | števci nadzorne plošče |
-| `GET` | `/api/v1/admin/metadata` | niše, teme, statusi, razpoložljivi providerji |
-| `GET` | `/api/v1/admin/companies` | paginiran seznam in filtri |
-| `POST` | `/api/v1/admin/companies` | novo podjetje |
-| `GET` | `/api/v1/admin/companies/:id` | podjetje, stran in zgodovina generacij |
-| `PATCH` | `/api/v1/admin/companies/:id` | urejanje podjetja |
-| `DELETE` | `/api/v1/admin/companies/:id` | kaskadni izbris |
-| `POST` | `/api/v1/admin/companies/:id/generate` | generiranje ali regeneriranje strani |
-| `GET` | `/api/v1/admin/sites` | seznam strani |
-| `GET` | `/api/v1/admin/sites/:id` | podrobnosti strani |
-| `PATCH` | `/api/v1/admin/sites/:id` | tema ali strukturirana vsebina |
-| `POST` | `/api/v1/admin/sites/:id/publish` | ročno potrjena objava |
-| `POST` | `/api/v1/admin/sites/:id/unpublish` | vrnitev v preview status |
-| `GET` | `/api/v1/public/sites/:slug` | javni podatki demo strani |
-
-### Primer: novo podjetje
-
-```bash
-curl -X POST http://localhost:4000/api/v1/admin/companies \
-  -H 'content-type: application/json' \
-  -H 'x-admin-api-key: local-admin-key-change-before-production-12345' \
-  -d '{
-    "legalName": "Računovodstvo Primer, Mojca Primer s.p.",
-    "displayName": "Računovodstvo Primer",
-    "niche": "accounting",
-    "status": "NEW",
-    "city": "Kranj",
-    "countryCode": "SI",
-    "source": "manual"
-  }'
-```
-
-### Primer: generiranje
-
-```bash
-curl -X POST http://localhost:4000/api/v1/admin/companies/COMPANY_UUID/generate \
-  -H 'content-type: application/json' \
-  -H 'x-admin-api-key: local-admin-key-change-before-production-12345' \
-  -d '{ "provider": "mock", "theme": "slate" }'
-```
-
-Več primerov je v [docs/API_EXAMPLES.md](docs/API_EXAMPLES.md), vse sheme pa so interaktivno dostopne v Swagger UI-ju.
-
----
-
-## 9. PostgreSQL model
-
-### `companies`
-
-Osnovni in preverljivi podatki podjetja:
-
-- pravno in prikazno ime,
-- matična/davčna številka,
-- niša in prodajni status,
-- kontaktni podatki,
-- vir in izvorni JSON za prihodnje uvoze,
-- opombe in časovni žigi.
-
-### `sites`
-
-En aktivni demo zapis na podjetje:
-
-- stabilen in unikaten slug,
-- tema,
-- status,
-- validirana vsebina v `jsonb`,
-- provider in model,
-- časi generiranja in objave.
-
-### `generations`
-
-Revizijska sled vsakega poskusa:
-
-- `RUNNING`, `SUCCEEDED` ali `FAILED`,
-- tokeni in ocenjeni strošek,
-- vhodni in izhodni payload,
-- različica prompta,
-- napaka in čas zaključka.
-
-Migracija je v:
-
-```text
-database/migrations/001_initial.sql
-```
-
-Uporabne analitične poizvedbe so v:
-
-```text
-database/queries/examples.sql
-```
-
-Vključujejo dashboard, podjetja brez strani, stroške po modelu, napake, ročno objavo in full-text iskanje.
-
-### Dostop do baze v Dockerju
-
-```bash
-docker compose exec postgres psql \
-  -U website_factory \
-  -d website_factory
-```
-
-Primeri:
-
-```sql
-SELECT id, legal_name, niche, status
-FROM companies
-ORDER BY created_at DESC;
-
-SELECT slug, theme, status, provider, model
-FROM sites
-ORDER BY updated_at DESC;
-
-SELECT provider, model, input_tokens, output_tokens, estimated_cost_usd
-FROM generations
-ORDER BY created_at DESC;
+npm run export:static -- SLUG --approved
 ```
 
 ---
 
-## 10. Struktura repozitorija
+## 13. Struktura projekta
 
 ```text
 website-factory-mvp/
 ├── apps/
 │   ├── api/
-│   │   ├── src/
-│   │   │   ├── db/                # Drizzle shema, migrator in seed
-│   │   │   ├── routes/            # health, admin, public REST poti
-│   │   │   ├── services/          # poslovna logika
-│   │   │   └── services/content/  # mock in OpenAI provider
-│   │   ├── test/
-│   │   └── Dockerfile
+│   │   ├── src/routes/registry.ts
+│   │   ├── src/routes/demo-jobs.ts
+│   │   ├── src/services/registry/
+│   │   ├── src/services/demo-generation-job-service.ts
+│   │   └── ...
 │   └── web/
-│       ├── app/admin/              # nadzorna plošča, podjetja, strani
-│       ├── app/demo/[slug]/        # javni personalizirani preview
-│       ├── components/
-│       ├── lib/
-│       └── Dockerfile
-├── packages/
-│   └── contracts/                  # skupne Zod sheme in TS tipi
-├── database/
-│   ├── migrations/
-│   └── queries/
+│       ├── app/admin/registry/
+│       ├── app/admin/companies/
+│       ├── app/admin/generation-jobs/
+│       ├── app/admin/sites/
+│       └── app/demo/[slug]/
+├── packages/contracts/
+├── database/migrations/
+├── database/queries/
 ├── docs/
-├── scripts/
-│   ├── capture-preview.ts
-│   ├── export-static.ts
-│   ├── run-with-env.mjs
-│   └── smoke.mjs
 ├── compose.yaml
-├── .env.example
-├── Makefile
-└── README.md
+└── .env.example
 ```
 
 ---
 
-## 11. Pomembne arhitekturne meje
+## 14. Preverjanje po nadgradnji
 
-### Podatki podjetja niso marketinška vsebina
-
-`Company` vsebuje dejstva. `WebsiteContent` vsebuje predlagano predstavitev. Ta ločitev preprečuje, da bi generirano besedilo postalo lažno “dejstvo” podjetja.
-
-### AI ne generira HTML-ja
-
-AI vrne samo validiran JSON. Next.js komponente določajo HTML, dostopnost, responsive postavitev in temo. To pomeni:
-
-- stabilnejši izgled,
-- manj tokenov,
-- manj varnostnih tveganj,
-- lažje testiranje,
-- zamenljiv AI provider,
-- eno mesto za popravke vseh strani.
-
-### Generiranje je ločeno od objave
-
-Generacija ustvari `GENERATED`. Objava je ločeno ročno dejanje, ki nastavi `PUBLISHED`. To je osnovna človeška kontrola pred dejansko uporabo. Vsaka regeneracija ali ročna sprememba strukturirane vsebine samodejno odstrani prejšnjo objavo in stran vrne v `GENERATED`, zato jo mora skrbnik ponovno pregledati.
-
-### Javni demo ni WordPress
-
-Za prodajni preview WordPress ni potreben. Next.js stran je hitra, enotna in nadzorovana. Ko stranka potrdi vsebino, lahko pozneje dodaš izvozni adapter za:
-
-- statični HTML/CSS/JS,
-- WordPress REST API oziroma custom temo,
-- Astro build,
-- lastno produkcijsko gostovanje.
-
----
-
-## 12. Varnost in omejitve MVP-ja
-
-Pred javno produkcijo obvezno:
-
-1. dodaj pravo prijavo in vloge za admin,
-2. admin API naj ne bo neposredno izpostavljen internetu,
-3. `ADMIN_API_KEY` in API ključe hrani v secret managerju,
-4. dodaj rate limiting, audit uporabnika in CSRF strategijo,
-5. dodaj šifrirane varnostne kopije PostgreSQL,
-6. omeji dolžino in vrsto uvoznih datotek,
-7. izvajaj pravni pregled virov poslovnih podatkov in outreach procesa,
-8. ne objavljaj nepreverjenih osebnih ali poslovnih podatkov,
-9. pridobi potrditev lastnika pred produkcijsko objavo,
-10. dodaj politiko brisanja in ugovorov.
-
-`GENERATED` demo je v tem MVP-ju javno dosegljiv, če nekdo pozna slug, vendar ima `noindex` in jasno opozorilo. Za resne ponudbe dodaj časovno omejen podpisan URL ali geslo.
-
----
-
-## 13. Predlagana naslednja faza
-
-Ko ta MVP dokaže, da so demo strani dovolj kakovostne:
-
-1. dodaj site audit za obstoječe domene,
-2. dodaj CSV/AJPES uvoz v ločen `imports` modul,
-3. uvedi lead scoring,
-4. dodaj pregled in odobritev dejstev,
-5. prestavi generiranje v PostgreSQL-backed job queue,
-6. dodaj screenshot galerijo,
-7. dodaj CRM dogodke in ročni outreach approval,
-8. dodaj več niš in sekcijskih konfiguracij,
-9. dodaj izvoz v statični paket ali WordPress,
-10. uvedi multi-tenant prijavo in naročnine.
-
-Ne avtomatiziraj množičnega pošiljanja, preden nimaš potrjene kakovosti, zakonite podlage, pravil odjave in ročnega nadzora.
-
----
-
-## 14. Odpravljanje težav
-
-### Port je že zaseden
-
-V `.env` spremeni zunanji port:
-
-```dotenv
-WEB_PORT=3100
-API_PORT=4100
-POSTGRES_PORT=55432
+```powershell
+npm run typecheck
+npm run test
+docker compose up -d --build
+docker compose ps
 ```
 
-Notranja komunikacija v Dockerju ostane na `api:4000` in `postgres:5432`.
+Nato:
 
-### OpenAI ni prikazan v adminu
+1. odpri `/admin/registry`,
+2. zaženi sync,
+3. preveri zapise v DBeaverju,
+4. na `/admin/companies` filtriraj `source=opsi_prs`,
+5. za test izberi 3–5 podjetij,
+6. uporabi `rules + mock`,
+7. preveri job in demo strani,
+8. šele nato vključi OpenAI.
 
-- preveri, da `OPENAI_API_KEY` ni prazen,
-- ponovno ustvari `api` in `web`,
-- odpri `/admin/companies/:id` znova.
-
-### API vrne 401
-
-`ADMIN_API_KEY` mora biti enak v API in web containerju. Compose uporablja isto vrednost iz root `.env`.
-
-### Migracija je bila spremenjena po izvedbi
-
-Migrator hrani SHA-256 checksum. Že izvedene migracije ne spreminjaj. Ustvari novo datoteko, npr.:
-
-```text
-database/migrations/002_add_lead_score.sql
-```
-
-Za popolnoma lokalni reset lahko odstraniš volume z `make reset`.
-
-### Next.js ne more doseči API-ja
-
-- Docker: `API_INTERNAL_URL=http://api:4000`
-- brez Dockerja: privzeto `http://localhost:4000`
-- preveri `http://localhost:4000/health`
-
-### Screenshot skripta ne najde Chromiuma
-
-```bash
-npx playwright install chromium
-```
-
----
-
-## Status
-
-To je namerno omejen, a celovit MVP: podatkovni model, migracije, API, admin, preview, generator, stroški, Docker in dokumentacija. Naslednji razvoj naj bo voden z odzivom prvih testnih uporabnikov, ne z dodajanjem infrastrukture vnaprej.
+Podrobna namestitev drop-in nadgradnje je v `DROP_IN_INSTALL.md` znotraj ZIP-a.

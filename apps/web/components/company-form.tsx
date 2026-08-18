@@ -13,22 +13,24 @@ type CompanyFormProps = {
 };
 
 export function CompanyForm({ action, metadata, company, submitLabel }: CompanyFormProps) {
+  const registryManaged = company?.source === 'opsi_prs';
+
   return (
     <form action={action} className="card form-card">
       <div className="form-grid">
         <label className="field field-span-2">
           <span>Pravno ime *</span>
-          <input name="legalName" required defaultValue={company?.legalName ?? ''} />
+          <input name="legalName" required readOnly={registryManaged} defaultValue={company?.legalName ?? ''} />
         </label>
 
         <label className="field">
           <span>Prikazno ime</span>
-          <input name="displayName" defaultValue={company?.displayName ?? ''} />
+          <input name="displayName" readOnly={registryManaged} defaultValue={company?.displayName ?? ''} />
         </label>
 
         <label className="field">
           <span>Registrska / matična številka</span>
-          <input name="registrationNumber" defaultValue={company?.registrationNumber ?? ''} />
+          <input name="registrationNumber" readOnly={registryManaged} defaultValue={company?.registrationNumber ?? ''} />
         </label>
 
         <label className="field">
@@ -80,27 +82,27 @@ export function CompanyForm({ action, metadata, company, submitLabel }: CompanyF
 
         <label className="field field-span-2">
           <span>Naslov</span>
-          <input name="addressLine1" defaultValue={company?.addressLine1 ?? ''} />
+          <input name="addressLine1" readOnly={registryManaged} defaultValue={company?.addressLine1 ?? ''} />
         </label>
 
         <label className="field">
           <span>Poštna številka</span>
-          <input name="postalCode" defaultValue={company?.postalCode ?? ''} />
+          <input name="postalCode" readOnly={registryManaged} defaultValue={company?.postalCode ?? ''} />
         </label>
 
         <label className="field">
           <span>Kraj</span>
-          <input name="city" defaultValue={company?.city ?? ''} />
+          <input name="city" readOnly={registryManaged} defaultValue={company?.city ?? ''} />
         </label>
 
         <label className="field">
           <span>Država</span>
-          <input name="countryCode" maxLength={2} defaultValue={company?.countryCode ?? 'SI'} />
+          <input name="countryCode" maxLength={2} readOnly={registryManaged} defaultValue={company?.countryCode ?? 'SI'} />
         </label>
 
         <label className="field">
           <span>Vir</span>
-          <input name="source" defaultValue={company?.source ?? 'manual'} />
+          <input name="source" readOnly={registryManaged} defaultValue={company?.source ?? 'manual'} />
         </label>
 
         <label className="field field-span-2">
@@ -108,6 +110,13 @@ export function CompanyForm({ action, metadata, company, submitLabel }: CompanyF
           <textarea name="notes" rows={5} defaultValue={company?.notes ?? ''} />
         </label>
       </div>
+
+      {registryManaged ? (
+        <p className="form-note">
+          Ime, matična številka in naslov upravlja OPSI sinhronizacija. Ročno lahko dopolniš
+          kontakt, spletni naslov, nišo, opombe in prodajni status.
+        </p>
+      ) : null}
 
       <div className="form-actions">
         <SubmitButton>{submitLabel}</SubmitButton>

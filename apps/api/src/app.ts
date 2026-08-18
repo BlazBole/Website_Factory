@@ -35,8 +35,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     openapi: {
       info: {
         title: 'Website Factory MVP API',
-        description: 'REST API for companies, generated demo websites, and AI generation usage.',
-        version: '0.1.0',
+        description: 'REST API for OPSI registry sync, companies, persistent batch demo generation, and generated sites.',
+        version: '0.2.0',
       },
       servers: [{ url: 'http://localhost:4000', description: 'Local development' }],
       components: {
@@ -72,9 +72,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       constraint?: string;
       validation?: unknown;
     };
-
-    const message =
-      error instanceof Error ? error.message : 'Unknown error';
+    const message = error instanceof Error ? error.message : 'Unknown error';
 
     if (databaseError.code === '23505') {
       return reply.code(409).send({
@@ -91,13 +89,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
 
     request.log.error({ err: error }, 'Unhandled request error');
-
     return reply.code(500).send({
       error: 'INTERNAL_SERVER_ERROR',
-      message:
-        config.NODE_ENV === 'production'
-          ? 'An unexpected error occurred.'
-          : message,
+      message: config.NODE_ENV === 'production' ? 'An unexpected error occurred.' : message,
     });
   });
 

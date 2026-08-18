@@ -1,267 +1,177 @@
-# Arhitektura Website Factory MVP
+# Arhitektura Website Factory MVP — OPSI Registry Edition
 
 ## 1. Namen
 
-Sistem iz preverljivih podatkov podjetja pripravi strukturiran predlog spletne predstavitve, ga prikaže kot jasno označen demo ter skrbniku omogoči pregled, popravek in objavo.
+Sistem lokalno vzdržuje snapshot javnih registrskih podatkov slovenskih poslovnih subjektov in iz izbranih podjetij pripravlja strukturirane demo spletne predstavitve.
 
-Glavni cilj MVP-ja ni avtomatski outreach. Glavni cilj je dokazati, da lahko z majhnim številom ponovljivih komponent hitro izdelamo kakovosten, personaliziran in preverljiv demo.
+Temeljna meja je:
 
-## 2. Cilji
+```text
+registrska dejstva != klasifikacija != predlagana marketinška vsebina
+```
 
-- en ukaz za lokalni zagon,
-- ničelni AI strošek za privzeti razvoj,
-- skupna shema med frontend/backend/AI,
-- revizijska sled generacij in stroškov,
-- človeška kontrola pred objavo,
-- preprost prehod iz lokalnega MVP-ja v produkcijo,
-- čim manj operativnih komponent.
+`companies` hrani dejstva in prodajni workflow. `sites.content` hrani predlog vsebine. `generations` hrani revizijsko sled AI oziroma mock generiranja.
 
-## 3. Namenoma ni vključeno
+## 2. Komponente
 
-- množično pridobivanje ali pošiljanje e-pošte,
-- avtomatsko scraping izvajanje,
-- WordPress provisioning (statični HTML/CSS/JS adapter pa je vključen),
-- večuporabniška prijava in plačila,
-- asinhrona čakalna vrsta,
-- več aktivnih strani na podjetje,
-- urejevalnik po principu drag-and-drop,
-- produkcijski CRM.
+### Next.js web
 
-## 4. Komponente
+- `/admin/registry`: OPSI sync in napredek,
+- `/admin/companies`: register, filtri, izbor, statusi,
+- `/admin/generation-jobs`: batch progress,
+- `/admin/sites`: pregled in ročno urejanje,
+- `/demo/[slug]`: javni `noindex` preview.
 
-### `apps/web`
+Server Actions kličejo REST API. `ADMIN_API_KEY` ostane na strežniški strani.
 
-Next.js App Router aplikacija ima dva obraza:
+### Fastify API
 
-1. `/admin/*`: upravljanje podjetij, generacij in strani,
-2. `/demo/[slug]`: javni, `noindex` prikaz strukturirane vsebine.
+Tanki route handlerji in servisna poslovna logika:
 
-Server Components berejo podatke neposredno iz REST API-ja. Mutacije se izvajajo prek Server Actions. `ADMIN_API_KEY` je zato samo v strežniškem okolju.
+```text
+registryRoutes
+  -> opsi-sync-service
 
-### `apps/api`
+demoJobRoutes
+  -> demo-generation-job-service
 
-Fastify REST API je edino mesto poslovne logike. Poti so razdeljene na:
+adminRoutes
+  -> company-service
+  -> generation-service
+  -> site-service
+```
 
-- `healthRoutes`,
-- `adminRoutes`,
-- `publicRoutes`.
+### OPSI sync worker
 
-Route handlerji so tanki. Glavna logika je v servisih:
+Worker je del API procesa, stanje pa je v PostgreSQL. To omogoča preprost lokalni deployment brez Redis-a.
 
-- `company-service`,
-- `site-service`,
-- `generation-service`,
-- `dashboard-service`,
-- `content/*`.
+Pomembne lastnosti:
 
-### `scripts/export-static.ts`
+- stream parser,
+- UPSERT po matični številki,
+- ena aktivna sinhronizacija,
+- cancel flag + AbortController,
+- resume po restartu,
+- deaktivacija samo po popolnem varnem snapshotu.
 
-Isti javni JSON pretvori v samostojen `index.html`, `styles.css`, `script.js` in arhivski `site.json`. Privzeto ohrani demo opozorilo in `noindex`; odstranitev zahteva izrecno zastavico `--approved`.
+### Demo generation worker
 
-### `packages/contracts`
+Job najprej materializira seznam `demo_generation_items`. Nato elemente obdeluje zaporedno. Zaporedno izvajanje je za MVP namerno: prepreči nenameren burst API klicev in olajša nadzor stroškov.
 
-Skupne Zod sheme opredeljujejo:
-
-- vhodne podatke REST API-ja,
-- izhodne podatke REST API-ja,
-- TypeScript tipe,
-- strukturirani AI odgovor,
-- dovoljene niše, teme in statuse.
-
-To je najpomembnejši pogodbeni sloj sistema.
+Za večji produkcijski throughput se lahko worker pozneje loči v poseben proces ter doda omejena concurrency in rate-limit politika brez spremembe pogodb ali tabel.
 
 ### PostgreSQL
 
-Relacijska struktura varuje identiteto, povezave in statuse. `jsonb` je uporabljen samo tam, kjer je struktura vsebine naravno dokumentna in že validirana z Zod.
-
-### Content provider
-
-Vmesnik `WebsiteContentProvider` vrne:
-
-```ts
-{
-  provider,
-  model,
-  content,
-  usage: { inputTokens, outputTokens }
-}
+```text
+companies
+sites
+generations
+opsi_sync_jobs
+demo_generation_jobs
+demo_generation_items
+schema_migrations
 ```
 
-Implementaciji:
+`jsonb` se uporablja za:
 
-- `MockWebsiteContentProvider`,
-- `OpenAiWebsiteContentProvider`.
+- source payload registra,
+- filter batch opravila,
+- strukturirano vsebino strani,
+- request/response audit generacije.
 
-Sistem zato ni vezan na en model ali ponudnika.
-
-## 5. Glavni tokovi
-
-### Ustvarjanje podjetja
+## 3. Tok sinhronizacije
 
 ```text
-Admin obrazec
-  -> Server Action
-  -> POST /api/v1/admin/companies
-  -> Zod validacija
-  -> company-service
-  -> PostgreSQL
+admin klik
+  -> POST /registry/sync
+  -> job QUEUED
+  -> fetch public CSV
+  -> UTF-16LE decoder
+  -> CSV parser
+  -> header validation
+  -> row normalizer
+  -> rules classifier
+  -> PostgreSQL UPSERT batches
+  -> minimum-row safety guard
+  -> mark missing snapshot rows inactive
+  -> job SUCCEEDED
 ```
 
-### Generiranje strani
+Sinhronizacija ne pobriše lokalno dodanih kontaktov, statusov ali ročne/AI niše.
+
+## 4. Tok batch generiranja
 
 ```text
-Admin izbere provider + theme
-  -> POST /companies/:id/generate
-  -> ustvari generations/RUNNING
-  -> provider.generate(company facts)
-  -> Zod validacija WebsiteContent
-  -> transakcija:
-       upsert sites
-       generations/SUCCEEDED
-       companies/CONTENT_READY
-  -> vrne site + generation
+selected IDs ali filter
+  -> validate confirmation / maximum
+  -> demo_generation_jobs
+  -> INSERT ... SELECT v demo_generation_items
+  -> worker claim z FOR UPDATE SKIP LOCKED
+  -> classify company
+  -> content provider
+  -> generation audit
+  -> upsert site
+  -> company CONTENT_READY
+  -> item SUCCEEDED/FAILED/SKIPPED
+  -> aggregate counters
 ```
 
-Ob napaki se generation nastavi na `FAILED`, napaka pa se shrani.
+## 5. Invarianti
 
-### Javni demo
+- `registration_number` je unikaten, kadar obstaja,
+- `(source, source_id)` je unikaten,
+- eno podjetje ima največ eno demo stran,
+- naenkrat teče največ en OPSI sync,
+- naenkrat teče največ en demo batch,
+- batch item je unikaten na `(job_id, company_id)`,
+- `sites.slug` je globalno unikaten,
+- sprememba ali regeneracija strani jo vrne v `GENERATED`,
+- ročno nastavljena niša ima prednost pred prihodnjim rules syncom,
+- kontaktni podatki in prodajni status preživijo OPSI osvežitev.
+
+## 6. Zakaj ni AI HTML-ja
+
+Model vrne samo `WebsiteContent` JSON, ki ga Zod validira. Next.js obvladuje HTML, CSS, accessibility in responsive layout. To daje stabilen dizajn, manj tokenov in lažje globalne popravke.
+
+## 7. Klasifikacijska strategija
 
 ```text
-GET /demo/:slug
-  -> Next Server Component
-  -> GET /api/v1/public/sites/:slug
-  -> samo GENERATED ali PUBLISHED
-  -> samo če content obstaja
-  -> noindex metadata + disclaimer
+rules
+  └─ nič zadetkov -> generic
+
+hybrid
+  ├─ rules zadetek -> uporabi rules
+  └─ generic + API ključ -> OpenAI
+
+openai
+  └─ vedno OpenAI
 ```
 
-### Ročna objava
+Niša opisuje strukturo in tip vsebine, tema pa vizualni izgled. Obe dimenziji ostaneta ločeni.
 
-```text
-Skrbnik pregleda vsebino
-  -> POST /sites/:id/publish
-  -> dovoljeno samo za GENERATED/PUBLISHED z vsebino
-  -> PUBLISHED + published_at
-```
+## 8. Varnost in operativna robustnost
 
-Regeneracija ali ročni popravek `content` vedno nastavi `GENERATED` in počisti `published_at`. S tem nobena spremenjena vsebina ne ostane objavljena brez ponovnega pregleda.
+- admin API ključ,
+- validacija vseh vhodov,
+- body limit,
+- API ključi samo v API containerju,
+- `noindex` demo,
+- jasno demo opozorilo,
+- kontrolirano neomejeno generiranje,
+- minimalno pričakovano število CSV vrstic,
+- idempotentni UPSERT,
+- durable jobs,
+- ročni preklic,
+- SQL constraints in indeksi.
 
-## 6. Podatkovne invariants
+## 9. Naslednje tehnične nadgradnje
 
-- `companies.registration_number` je unikaten, kadar obstaja.
-- eno podjetje ima največ en `sites` zapis.
-- `sites.slug` je globalno unikaten.
-- dovoljene vrednosti statusov, niš, tem in providerjev varujejo SQL `CHECK` constraints.
-- `generations` ohrani zapis tudi po neuspehu.
-- izbris podjetja kaskadno odstrani stran in generacije.
-- izbris strani ne izbriše generation zgodovine; `site_id` postane `NULL`.
-- sprememba strani ali podjetja samodejno posodobi `updated_at`.
-- že izvedena migracija se ne sme spreminjati; migrator preveri checksum.
-
-## 7. Zakaj sinhrono generiranje
-
-Za posamezno stran je generiranje kratka uporabniška operacija. Queue bi v MVP dodal:
-
-- dodatni servis,
-- retry politiko,
-- zaklepanje,
-- spremljanje workerjev,
-- več možnih stanj v UI-ju.
-
-Ko generiranje postane množično ali daljše, se `generateSiteForCompany` prestavi v job handler. Tabela `generations` že predstavlja osnovni job/audit zapis.
-
-Priporočena prva nadgradnja je PostgreSQL-backed queue, ne Redis, ker PostgreSQL že obstaja in je obseg še majhen.
-
-## 8. Zakaj JSON vsebina in ne AI HTML
-
-AI HTML bi prinesel:
-
-- nekonsistentno oblikovanje,
-- več tokenov,
-- težjo validacijo,
-- možnost nevarnega markup-a,
-- težje globalne popravke,
-- slabšo dostopnost.
-
-Strukturirani JSON zagotovi, da je model odgovoren za besedilo, aplikacija pa za predstavitev.
-
-## 9. Varnostni model MVP-ja
-
-- admin REST poti so zaščitene z API ključem,
-- javni endpoint razkrije samo podatke, potrebne za demo,
-- OpenAI ključ je samo v API containerju,
-- admin ključ Next uporablja samo na strežniku,
-- body limit API-ja je 1 MB,
-- vsi vhodi so Zod validirani,
-- demo je `noindex` in jasno označen.
-
-To ni dovolj za javno produkcijo. Naslednja stopnja zahteva identiteto uporabnika, RBAC, rate limit, audit uporabnika, secret manager in podpisane preview povezave.
-
-## 10. Pot skaliranja
-
-### Faza A: validacija ponudbe
-
-- 1–4 niše,
-- ročen vnos podjetij,
-- mock in izbirni AI,
-- ročni pregled,
-- meritve časa in odziva strank.
-
-### Faza B: lead pipeline
-
-Dodaj tabele:
-
-- `imports`,
-- `lead_scores`,
-- `company_facts`,
-- `site_audits`,
-- `review_tasks`.
-
-Pomembno: uvoženi podatek naj ima vir, čas pridobitve in confidence.
-
-### Faza C: asinhrono izvajanje
-
-- PostgreSQL queue,
-- ločen worker proces,
-- retry z eksponentnim backoffom,
-- idempotency key,
-- concurrency limit po providerju.
-
-### Faza D: produkcijski preview
-
-- wildcard poddomena,
-- objektni storage za screenshot-e,
-- podpisani ali geselsko zaščiteni preview URL-ji,
-- CDN,
-- spremljanje napak.
-
-### Faza E: prodaja in dostava
-
-- CRM dogodki,
-- ročna odobritev kontakta,
-- zgodovina ugovorov/odjav,
-- ponudbe in naročnine,
-- izvoz v statični paket ali WordPress adapter.
-
-## 11. Observability
-
-Za naslednjo fazo dodaj:
-
-- request ID,
-- strukturirane loge v centralni sistem,
-- metrike trajanja generacije,
-- stopnjo napak po providerju/modelu,
-- povprečen strošek na generacijo,
-- število ročnih popravkov,
-- conversion dogodke,
-- alert za nenavadno porabo tokenov.
-
-## 12. Testna strategija
-
-Trenutni MVP vsebuje unit teste za slug in mock provider. Naslednje prioritete:
-
-1. integracijski test migracij na začasni PostgreSQL bazi,
-2. API test create -> generate -> publish -> public read,
-3. contract test OpenAI parserja z fixture odgovorom,
-4. Playwright test admin toka,
-5. vizualni regression test treh tem.
+- ločen worker container,
+- nastavljiva concurrency in provider rate limits,
+- retry/backoff po elementu,
+- screenshot job,
+- enrichment za kontakt in obstoječe domene,
+- ločena `company_facts` tabela s provenance,
+- lead score,
+- podpisani preview URL-ji,
+- multi-user auth in audit uporabnika.

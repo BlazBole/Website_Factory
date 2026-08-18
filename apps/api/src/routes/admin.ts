@@ -1,4 +1,6 @@
 import {
+  bulkCompanyStatusInputSchema,
+  bulkCompanyStatusResponseSchema,
   companySchema,
   companyStatusSchema,
   companyWithSiteSchema,
@@ -20,6 +22,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { config } from '../config.js';
 import {
+  bulkUpdateCompanyStatus,
   createCompany,
   deleteCompany,
   getCompany,
@@ -36,17 +39,26 @@ import {
   unpublishSite,
   updateSite,
 } from '../services/site-service.js';
+import { demoJobRoutes } from './demo-jobs.js';
+import { registryRoutes } from './registry.js';
 
 const uuidParamsSchema = z.object({ id: z.string().uuid() });
 const errorSchema = z.object({ error: z.string(), message: z.string() });
 const deleteResponseSchema = z.object({ success: z.boolean() });
 const generateResponseSchema = z.object({ site: siteSchema, generation: generationSchema });
+const queryBoolean = z.enum(['true', 'false']).transform((value) => value === 'true');
 const companyListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(200).optional(),
   status: companyStatusSchema.optional(),
   niche: nicheSchema.optional(),
+  source: z.string().trim().max(50).optional(),
+  city: z.string().trim().max(120).optional(),
+  organizationForm: z.string().trim().max(250).optional(),
+  sourceActive: queryBoolean.optional(),
+  isBranch: queryBoolean.optional(),
+  onlyWithoutSite: queryBoolean.optional(),
 });
 
 export const adminRoutes: FastifyPluginAsync = async (app) => {
@@ -62,6 +74,9 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       });
     }
   });
+
+  await api.register(registryRoutes, { prefix: '/registry' });
+  await api.register(demoJobRoutes, { prefix: '/generation-jobs' });
 
   api.get(
     '/metadata',
@@ -92,7 +107,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     {
       schema: {
         tags: ['admin', 'companies'],
-        summary: 'List and filter companies',
+        summary: 'List and filter companies, including generated demo summary',
         querystring: companyListQuerySchema,
         response: { 200: paginatedCompaniesSchema },
       },
@@ -101,17 +116,22 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       const query = {
         page: request.query.page,
         limit: request.query.limit,
-        ...(request.query.search !== undefined
-          ? { search: request.query.search }
+        ...(request.query.search !== undefined ? { search: request.query.search } : {}),
+        ...(request.query.status !== undefined ? { status: request.query.status } : {}),
+        ...(request.query.niche !== undefined ? { niche: request.query.niche } : {}),
+        ...(request.query.source !== undefined ? { source: request.query.source } : {}),
+        ...(request.query.city !== undefined ? { city: request.query.city } : {}),
+        ...(request.query.organizationForm !== undefined
+          ? { organizationForm: request.query.organizationForm }
           : {}),
-        ...(request.query.status !== undefined
-          ? { status: request.query.status }
+        ...(request.query.sourceActive !== undefined
+          ? { sourceActive: request.query.sourceActive }
           : {}),
-        ...(request.query.niche !== undefined
-          ? { niche: request.query.niche }
+        ...(request.query.isBranch !== undefined ? { isBranch: request.query.isBranch } : {}),
+        ...(request.query.onlyWithoutSite !== undefined
+          ? { onlyWithoutSite: request.query.onlyWithoutSite }
           : {}),
       };
-
       return listCompanies(query);
     },
   );
@@ -130,6 +150,19 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       const company = await createCompany(request.body);
       return reply.code(201).send(company);
     },
+  );
+
+  api.patch(
+    '/companies/bulk-status',
+    {
+      schema: {
+        tags: ['admin', 'companies'],
+        summary: 'Change the status of selected companies',
+        body: bulkCompanyStatusInputSchema,
+        response: { 200: bulkCompanyStatusResponseSchema },
+      },
+    },
+    async (request) => ({ updated: await bulkUpdateCompanyStatus(request.body) }),
   );
 
   api.get(
@@ -195,10 +228,10 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     {
       schema: {
         tags: ['admin', 'generation'],
-        summary: 'Generate or regenerate website content for a company',
+        summary: 'Classify and generate or regenerate website content for a company',
         params: uuidParamsSchema,
         body: generateSiteInputSchema,
-        response: { 200: generateResponseSchema, 404: errorSchema },
+        response: { 200: generateResponseSchema, 404: errorSchema, 400: errorSchema },
       },
     },
     async (request, reply) => {
@@ -207,6 +240,9 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       } catch (error) {
         if (error instanceof Error && error.message === 'COMPANY_NOT_FOUND') {
           return reply.code(404).send({ error: 'NOT_FOUND', message: 'Company was not found.' });
+        }
+        if (error instanceof Error && error.message.includes('OPENAI')) {
+          return reply.code(400).send({ error: 'GENERATION_FAILED', message: error.message });
         }
         throw error;
       }

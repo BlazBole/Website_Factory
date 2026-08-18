@@ -5,7 +5,9 @@ import { usePathname } from 'next/navigation';
 
 const links = [
   { href: '/admin', label: 'Nadzorna plošča', exact: true },
+  { href: '/admin/registry', label: 'OPSI register' },
   { href: '/admin/companies', label: 'Podjetja' },
+  { href: '/admin/generation-jobs', label: 'Batch generiranje' },
   { href: '/admin/sites', label: 'Demo strani' },
 ];
 
@@ -18,7 +20,7 @@ export function Sidebar() {
         <span className="brand-mark">WF</span>
         <span>
           <strong>Website Factory</strong>
-          <small>MVP</small>
+          <small>Registry MVP</small>
         </span>
       </Link>
 
