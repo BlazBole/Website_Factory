@@ -20,8 +20,66 @@ generations
 opsi_sync_jobs
 demo_generation_jobs
 demo_generation_items
+admin_users
+admin_invitations
+admin_login_challenges
+admin_sessions
+admin_audit_events
 schema_migrations
 ```
+
+
+## Administratorji in seje
+
+```sql
+SELECT
+  id,
+  email,
+  full_name,
+  status,
+  email_verified_at,
+  locked_until,
+  last_login_at,
+  created_at
+FROM admin_users
+ORDER BY created_at;
+```
+
+Aktivne seje:
+
+```sql
+SELECT
+  s.id,
+  u.email,
+  s.expires_at,
+  s.last_seen_at,
+  s.ip_address,
+  s.user_agent,
+  s.created_at
+FROM admin_sessions s
+JOIN admin_users u ON u.id = s.user_id
+WHERE s.revoked_at IS NULL
+  AND s.expires_at > now()
+ORDER BY s.created_at DESC;
+```
+
+Zadnji varnostni dogodki:
+
+```sql
+SELECT
+  event_type,
+  actor_user_id,
+  target_user_id,
+  session_id,
+  ip_address,
+  metadata,
+  created_at
+FROM admin_audit_events
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+Gesel, OTP kod ali čistih refresh tokenov v teh tabelah ni. Ne spreminjaj `password_hash`, `token_hash`, `otp_hash` ali `refresh_token_hash` ročno. Za prvega admina uporabi bootstrap CLI, za naslednje pa `/admin/users`.
 
 ## OPSI podjetja
 

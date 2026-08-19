@@ -62,6 +62,7 @@ export const demoGenerationItemStatusValues = [
   'SKIPPED',
   'CANCELLED',
 ] as const;
+export const adminUserStatusValues = ['PENDING', 'ACTIVE', 'DISABLED'] as const;
 
 export const nicheSchema = z.enum(nicheValues);
 export const themeSchema = z.enum(themeValues);
@@ -75,6 +76,7 @@ export const opsiSyncStatusSchema = z.enum(opsiSyncStatusValues);
 export const demoSelectionModeSchema = z.enum(demoSelectionModeValues);
 export const demoGenerationJobStatusSchema = z.enum(demoGenerationJobStatusValues);
 export const demoGenerationItemStatusSchema = z.enum(demoGenerationItemStatusValues);
+export const adminUserStatusSchema = z.enum(adminUserStatusValues);
 
 const optionalText = z.string().trim().max(500).optional().nullable();
 const optionalUrl = z.string().trim().url().optional().nullable();
@@ -451,6 +453,130 @@ export const bulkCompanyStatusInputSchema = z
 
 export const bulkCompanyStatusResponseSchema = z.object({ updated: z.number().int().nonnegative() });
 
+
+const authEmailSchema = z.string().trim().toLowerCase().email().max(320);
+export const adminPasswordSchema = z
+  .string()
+  .min(14, 'Geslo mora vsebovati najmanj 14 znakov.')
+  .max(128, 'Geslo je predolgo.');
+
+export const adminUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  fullName: z.string(),
+  role: z.literal('ADMIN'),
+  status: adminUserStatusSchema,
+  emailVerifiedAt: isoDateString.nullable(),
+  passwordChangedAt: isoDateString.nullable(),
+  lockedUntil: isoDateString.nullable(),
+  lastLoginAt: isoDateString.nullable(),
+  invitedBy: z.string().uuid().nullable(),
+  createdAt: isoDateString,
+  updatedAt: isoDateString,
+});
+
+export const authLoginInputSchema = z
+  .object({
+    email: authEmailSchema,
+    password: z.string().min(1).max(128),
+  })
+  .strict();
+
+export const authLoginResponseSchema = z.object({
+  challengeToken: z.string().min(20),
+  expiresAt: isoDateString,
+});
+
+export const authVerifyTwoFactorInputSchema = z
+  .object({
+    challengeToken: z.string().min(20).max(500),
+    code: z.string().regex(/^\d{8}$/, 'Vnesi 8-mestno kodo.'),
+  })
+  .strict();
+
+export const authResendTwoFactorInputSchema = z
+  .object({ challengeToken: z.string().min(20).max(500) })
+  .strict();
+
+export const authRefreshInputSchema = z
+  .object({ refreshToken: z.string().min(20).max(1000) })
+  .strict();
+
+export const authLogoutInputSchema = z
+  .object({ refreshToken: z.string().min(20).max(1000).optional() })
+  .strict();
+
+export const authTokenPairSchema = z.object({
+  accessToken: z.string().min(20),
+  refreshToken: z.string().min(20),
+  accessExpiresAt: isoDateString,
+  refreshExpiresAt: isoDateString,
+  user: adminUserSchema,
+});
+
+export const authMeSchema = z.object({ user: adminUserSchema });
+export const authMessageSchema = z.object({ success: z.boolean(), message: z.string() });
+
+export const inspectAdminInvitationInputSchema = z
+  .object({ token: z.string().min(20).max(500) })
+  .strict();
+
+export const adminInvitationPreviewSchema = z.object({
+  email: z.string().email(),
+  fullName: z.string(),
+  expiresAt: isoDateString,
+});
+
+export const activateAdminInputSchema = z
+  .object({
+    token: z.string().min(20).max(500),
+    password: adminPasswordSchema,
+  })
+  .strict();
+
+export const inviteAdminInputSchema = z
+  .object({
+    email: authEmailSchema,
+    fullName: z.string().trim().min(2).max(160),
+  })
+  .strict();
+
+export const adminInvitationResultSchema = z.object({
+  user: adminUserSchema,
+  expiresAt: isoDateString,
+  deliveryMode: z.enum(['smtp', 'console']),
+  debugActivationUrl: z.string().url().nullable(),
+});
+
+export const adminUserListSchema = z.array(adminUserSchema);
+
+export const updateAdminUserStatusInputSchema = z
+  .object({ status: z.enum(['ACTIVE', 'DISABLED']) })
+  .strict();
+
+export const adminSessionSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().uuid(),
+  current: z.boolean(),
+  expired: z.boolean(),
+  expiresAt: isoDateString,
+  revokedAt: isoDateString.nullable(),
+  revokedReason: z.string().nullable(),
+  lastSeenAt: isoDateString,
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  createdAt: isoDateString,
+});
+
+export const adminSessionListSchema = z.array(adminSessionSchema);
+
+export const changeAdminPasswordInputSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: adminPasswordSchema,
+  })
+  .strict();
+
 export type Niche = z.infer<typeof nicheSchema>;
 export type Theme = z.infer<typeof themeSchema>;
 export type CompanyStatus = z.infer<typeof companyStatusSchema>;
@@ -486,3 +612,16 @@ export type DemoGenerationJob = z.infer<typeof demoGenerationJobSchema>;
 export type DemoGenerationItem = z.infer<typeof demoGenerationItemSchema>;
 export type DemoGenerationJobDetail = z.infer<typeof demoGenerationJobDetailSchema>;
 export type BulkCompanyStatusInput = z.infer<typeof bulkCompanyStatusInputSchema>;
+
+export type AdminUserStatus = z.infer<typeof adminUserStatusSchema>;
+export type AdminUser = z.infer<typeof adminUserSchema>;
+export type AuthLoginInput = z.infer<typeof authLoginInputSchema>;
+export type AuthLoginResponse = z.infer<typeof authLoginResponseSchema>;
+export type AuthVerifyTwoFactorInput = z.infer<typeof authVerifyTwoFactorInputSchema>;
+export type AuthResendTwoFactorInput = z.infer<typeof authResendTwoFactorInputSchema>;
+export type AuthRefreshInput = z.infer<typeof authRefreshInputSchema>;
+export type AuthTokenPair = z.infer<typeof authTokenPairSchema>;
+export type AdminInvitationPreview = z.infer<typeof adminInvitationPreviewSchema>;
+export type InviteAdminInput = z.infer<typeof inviteAdminInputSchema>;
+export type AdminInvitationResult = z.infer<typeof adminInvitationResultSchema>;
+export type AdminSession = z.infer<typeof adminSessionSchema>;

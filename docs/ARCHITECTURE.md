@@ -1,64 +1,69 @@
-# Arhitektura Website Factory MVP — OPSI Registry Edition
+# Arhitektura Website Factory MVP — OPSI Registry + zaprta administracija
 
-## 1. Namen
+## 1. Namen in varnostna meja
 
-Sistem lokalno vzdržuje snapshot javnih registrskih podatkov slovenskih poslovnih subjektov in iz izbranih podjetij pripravlja strukturirane demo spletne predstavitve.
+Sistem lokalno vzdržuje snapshot javnih registrskih podatkov slovenskih poslovnih subjektov, za izbrana podjetja pripravlja strukturirane demo predstavitve ter administracijo varuje z zaprto prijavo.
 
-Temeljna meja je:
+Temeljne meje:
 
 ```text
 registrska dejstva != klasifikacija != predlagana marketinška vsebina
+javni demo != zasebna administracija
+access JWT != server-side seja
 ```
 
-`companies` hrani dejstva in prodajni workflow. `sites.content` hrani predlog vsebine. `generations` hrani revizijsko sled AI oziroma mock generiranja.
+`companies` hrani dejstva in prodajni workflow. `sites.content` hrani predlog vsebine. `generations` hrani revizijsko sled AI oziroma mock generiranja. Admin dostop obstaja samo, kadar sta veljavna kratek access JWT in aktivna seja v PostgreSQL-u.
 
 ## 2. Komponente
 
-### Next.js web
+### Next.js web/BFF
+
+Javne poti:
+
+- `/demo/[slug]`: javni `noindex` preview,
+- `/auth/login`: e-pošta in geslo,
+- `/auth/verify`: obvezna e-poštna OTP koda,
+- `/auth/invite`: sprejem enkratnega povabila in odstranitev tokena iz URL-ja,
+- `/auth/activate`: nastavitev prvega gesla.
+
+Zaščitene poti:
 
 - `/admin/registry`: OPSI sync in napredek,
 - `/admin/companies`: register, filtri, izbor, statusi,
 - `/admin/generation-jobs`: batch progress,
 - `/admin/sites`: pregled in ročno urejanje,
-- `/demo/[slug]`: javni `noindex` preview.
+- `/admin/users`: invitation-only upravljanje administratorjev,
+- `/admin/account`: geslo in seje.
 
-Server Actions kličejo REST API. `ADMIN_API_KEY` ostane na strežniški strani.
+Next.js deluje kot BFF. Access JWT in refresh token sta v `HttpOnly`, `SameSite=Strict` piškotkih. Brskalniški JavaScript ju ne prejme. Strežniške komponente in Server Actions kličejo notranji Fastify API.
+
+`proxy.ts` izvaja samo optimistični gate in po potrebi server-side refresh. Končna avtorizacija se vedno ponovi v Fastify API-ju in v admin layoutu.
 
 ### Fastify API
 
-Tanki route handlerji in servisna poslovna logika:
-
 ```text
+authRoutes
+  -> password / OTP / session / invitation services
+
+adminUserRoutes
+  -> closed admin account management
+
 registryRoutes
-  -> opsi-sync-service
+  -> OPSI sync service
 
 demoJobRoutes
-  -> demo-generation-job-service
+  -> persistent demo generation service
 
 adminRoutes
-  -> company-service
-  -> generation-service
-  -> site-service
+  -> company / generation / site services
 ```
 
-### OPSI sync worker
+Vse `/api/v1/admin/*` poti zahtevajo Bearer access JWT. Middleware preveri:
 
-Worker je del API procesa, stanje pa je v PostgreSQL. To omogoča preprost lokalni deployment brez Redis-a.
-
-Pomembne lastnosti:
-
-- stream parser,
-- UPSERT po matični številki,
-- ena aktivna sinhronizacija,
-- cancel flag + AbortController,
-- resume po restartu,
-- deaktivacija samo po popolnem varnem snapshotu.
-
-### Demo generation worker
-
-Job najprej materializira seznam `demo_generation_items`. Nato elemente obdeluje zaporedno. Zaporedno izvajanje je za MVP namerno: prepreči nenameren burst API klicev in olajša nadzor stroškov.
-
-Za večji produkcijski throughput se lahko worker pozneje loči v poseben proces ter doda omejena concurrency in rate-limit politika brez spremembe pogodb ali tabel.
+1. podpis, issuer, audience, tip in rok JWT-ja,
+2. uporabnika in status `ACTIVE`,
+3. obstoj server-side seje,
+4. da seja ni potekla ali preklicana.
 
 ### PostgreSQL
 
@@ -69,17 +74,66 @@ generations
 opsi_sync_jobs
 demo_generation_jobs
 demo_generation_items
+admin_users
+admin_invitations
+admin_login_challenges
+admin_sessions
+admin_audit_events
 schema_migrations
 ```
 
-`jsonb` se uporablja za:
+`jsonb` se uporablja za source payload registra, filtre batch opravil, strukturirano vsebino strani, generation audit in varnostni audit metadata.
 
-- source payload registra,
-- filter batch opravila,
-- strukturirano vsebino strani,
-- request/response audit generacije.
+## 3. Tok prijave
 
-## 3. Tok sinhronizacije
+```text
+POST /auth/login
+  -> normalize email
+  -> constant-cost password path
+  -> status / lock check
+  -> invalidate old active OTP challenge
+  -> create one-time challenge + HMAC OTP hash
+  -> send 8-digit code
+
+POST /auth/verify-2fa
+  -> verify challenge secret hash
+  -> verify expiry / attempts / one-time state
+  -> constant-time OTP HMAC compare
+  -> atomically consume challenge
+  -> create PostgreSQL session
+  -> issue short-lived access JWT
+  -> issue versioned rotating refresh token
+
+/admin request
+  -> Next proxy refreshes only when necessary
+  -> BFF sends Bearer JWT to API
+  -> API validates JWT + database session + active user
+```
+
+Refresh token rotacija je verzionirana. Nepričakovana ponovna uporaba izven kratkega concurrency grace okna prekliče sejo in zapiše audit dogodek.
+
+## 4. Tok ustvarjanja administratorja
+
+```text
+prvi admin:
+server bootstrap command
+  -> PENDING admin user
+  -> one-time invitation
+  -> email/console activation link
+  -> set password
+  -> ACTIVE
+
+naslednji admin:
+existing ACTIVE admin
+  -> /admin/users
+  -> invitation
+  -> activation
+  -> ACTIVE
+```
+
+Javne registracijske poti ni. `/auth/activate` brez veljavnega, neuporabljenega in nepoteklega povabila ne more ustvariti računa.
+
+## 5. Tok sinhronizacije OPSI
 
 ```text
 admin klik
@@ -99,7 +153,7 @@ admin klik
 
 Sinhronizacija ne pobriše lokalno dodanih kontaktov, statusov ali ročne/AI niše.
 
-## 4. Tok batch generiranja
+## 6. Tok batch generiranja
 
 ```text
 selected IDs ali filter
@@ -116,7 +170,9 @@ selected IDs ali filter
   -> aggregate counters
 ```
 
-## 5. Invarianti
+Job najprej materializira seznam podjetij. Zaporedna obdelava je za MVP namerna: prepreči nenameren burst AI klicev in olajša nadzor stroškov.
+
+## 7. Invarianti
 
 - `registration_number` je unikaten, kadar obstaja,
 - `(source, source_id)` je unikaten,
@@ -127,51 +183,47 @@ selected IDs ali filter
 - `sites.slug` je globalno unikaten,
 - sprememba ali regeneracija strani jo vrne v `GENERATED`,
 - ročno nastavljena niša ima prednost pred prihodnjim rules syncom,
-- kontaktni podatki in prodajni status preživijo OPSI osvežitev.
+- kontaktni podatki in prodajni status preživijo OPSI osvežitev,
+- e-pošta administratorja je unikatna in normalizirana,
+- PENDING administrator nima gesla; ACTIVE/DISABLED ga mora imeti,
+- na uporabnika obstaja največ eno aktivno povabilo in en aktiven OTP challenge,
+- zadnjega aktivnega administratorja ni mogoče onemogočiti,
+- access JWT brez aktivne database seje ne zadostuje.
 
-## 6. Zakaj ni AI HTML-ja
+## 8. Zakaj ni AI HTML-ja
 
-Model vrne samo `WebsiteContent` JSON, ki ga Zod validira. Next.js obvladuje HTML, CSS, accessibility in responsive layout. To daje stabilen dizajn, manj tokenov in lažje globalne popravke.
+Model vrne samo `WebsiteContent` JSON, ki ga Zod validira. Next.js obvladuje HTML, CSS, accessibility in responsive layout. To daje stabilen dizajn, manj tokenov, lažje globalne popravke in zmanjšuje XSS površino.
 
-## 7. Klasifikacijska strategija
+## 9. Varnost in operativna robustnost
 
-```text
-rules
-  └─ nič zadetkov -> generic
-
-hybrid
-  ├─ rules zadetek -> uporabi rules
-  └─ generic + API ključ -> OpenAI
-
-openai
-  └─ vedno OpenAI
-```
-
-Niša opisuje strukturo in tip vsebine, tema pa vizualni izgled. Obe dimenziji ostaneta ločeni.
-
-## 8. Varnost in operativna robustnost
-
-- admin API ključ,
+- brez javne registracije,
+- scrypt hash gesel z naključno soljo,
+- obvezen e-poštni OTP po geslu,
+- enkratna hashirana povabila in OTP challenge tokeni,
+- kratkoživi podpisani access JWT-ji,
+- rotacijski refresh tokeni, katerih trenutni hash je v bazi,
+- server-side seje z revocation statusom,
+- `HttpOnly`, `SameSite=Strict`, v produkciji `Secure` in `__Host-` piškotki,
+- rate limiting, omejeni poskusi in začasni lockout,
+- generična prijavna napaka proti account enumeration,
+- audit dogodki,
+- varnostne HTTP glave,
+- admin in auth response `no-store`,
+- API in PostgreSQL sta v Compose vezana na localhost,
 - validacija vseh vhodov,
 - body limit,
-- API ključi samo v API containerju,
-- `noindex` demo,
-- jasno demo opozorilo,
-- kontrolirano neomejeno generiranje,
+- AI/API skrivnosti samo v API containerju,
+- `noindex` demo in jasno demo opozorilo,
 - minimalno pričakovano število CSV vrstic,
-- idempotentni UPSERT,
-- durable jobs,
-- ročni preklic,
-- SQL constraints in indeksi.
+- idempotentni UPSERT in durable jobs.
 
-## 9. Naslednje tehnične nadgradnje
+## 10. Omejitve MVP-ja
 
-- ločen worker container,
-- nastavljiva concurrency in provider rate limits,
-- retry/backoff po elementu,
-- screenshot job,
-- enrichment za kontakt in obstoječe domene,
-- ločena `company_facts` tabela s provenance,
-- lead score,
-- podpisani preview URL-ji,
-- multi-user auth in audit uporabnika.
+- e-poštni OTP je odvisen od varnosti e-poštnega računa,
+- rate limiter je v pomnilniku enega API procesa,
+- ni avtomatskega password-reset toka; drugi admin ali infrastrukturni recovery lahko obnovi dostop,
+- ni WebAuthn/passkeys,
+- ni ločenega worker containerja,
+- reverse proxy in SMTP sta deployment odgovornost.
+
+Podrobnosti konfiguracije so v `docs/ADMIN_AUTH.md`.

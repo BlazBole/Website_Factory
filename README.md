@@ -1,6 +1,6 @@
 # Website Factory MVP — OPSI Registry Edition
 
-Lokalni Website Factory, ki prenese javni CSV Poslovnega registra Slovenije z OPSI, ga pretočno sinhronizira v PostgreSQL ter omogoča izbor podjetij in vztrajno batch generiranje demo spletnih strani.
+Lokalni Website Factory, ki prenese javni CSV Poslovnega registra Slovenije z OPSI, ga pretočno sinhronizira v PostgreSQL ter omogoča izbor podjetij in vztrajno batch generiranje demo spletnih strani. Administracija je zaprta: prijava zahteva e-pošto, geslo in obvezno enkratno kodo iz e-pošte; javne ostanejo samo demo strani.
 
 Glavni tok:
 
@@ -51,7 +51,12 @@ https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748/resource/beb
 - ročno urejanje generiranega JSON-a,
 - prodajni statusi `NEW`, `QUALIFIED`, `CONTENT_READY`, `READY_FOR_OUTREACH`, `CONTACTED`, `WON`, `LOST`,
 - Swagger REST dokumentacija,
-- DBeaver/PostgreSQL pregled vseh podatkov in opravil.
+- DBeaver/PostgreSQL pregled vseh podatkov in opravil,
+- brez javne registracije in povabilni sistem za administratorje,
+- obvezni e-poštni 2FA po preverjenem geslu,
+- kratkoživi access JWT, rotacijski refresh tokeni in server-side seje v PostgreSQL,
+- HttpOnly/SameSite piškotki, rate limiting, začasni zaklep in varnostni audit.
+
 
 ## Pomembna omejitev vira
 
@@ -67,17 +72,20 @@ Zato sistem nišo najprej ocenjuje iz naziva podjetja. Pri nejasnem nazivu upora
 ┌────────────────────────────────────────────────────────────────┐
 │ Next.js admin                                                  │
 │                                                                │
-│ /admin/registry          prenos in napredek OPSI synca          │
-│ /admin/companies         filtri, izbor, statusi, batch start    │
-│ /admin/generation-jobs   napredek generiranja                   │
-│ /admin/sites             pregled in urejanje strani             │
-│ /demo/:slug              javni noindex preview                  │
+│ /auth/login              geslo + obvezni e-poštni 2FA          │
+│ /admin/users              povabila in upravljanje adminov       │
+│ /admin/registry           prenos in napredek OPSI synca         │
+│ /admin/companies          filtri, izbor, statusi, batch start   │
+│ /admin/generation-jobs    napredek generiranja                  │
+│ /admin/sites              pregled in urejanje strani            │
+│ /demo/:slug               javni noindex preview                 │
 └───────────────────────────────┬────────────────────────────────┘
                                 │ REST/JSON
                                 ▼
 ┌────────────────────────────────────────────────────────────────┐
 │ Fastify API                                                    │
 │                                                                │
+│ password + email OTP auth, JWT/session validation             │
 │ OPSI sync worker                                               │
 │ company registry service                                      │
 │ niche classifier: rules → optional OpenAI                     │
@@ -95,10 +103,13 @@ Zato sistem nišo najprej ocenjuje iz naziva podjetja. Pri nejasnem nazivu upora
 │ opsi_sync_jobs               │    └────────────────────────────┘
 │ demo_generation_jobs         │
 │ demo_generation_items        │
+│ admin_users / sessions        │
+│ invitations / challenges      │
+│ admin_audit_events            │
 └──────────────────────────────┘
 ```
 
-Podrobnosti so v [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) in [docs/OPSI_REGISTRY.md](docs/OPSI_REGISTRY.md).
+Podrobnosti so v [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/OPSI_REGISTRY.md](docs/OPSI_REGISTRY.md) in [docs/ADMIN_AUTH.md](docs/ADMIN_AUTH.md).
 
 ---
 
@@ -110,6 +121,8 @@ Podrobnosti so v [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) in [docs/OPSI_REGI
 | Frontend | Next.js 16, React 19 |
 | Backend | Fastify 5, TypeScript |
 | Validacija | Zod 4 |
+| Avtentikacija | scrypt, e-poštni OTP, JOSE/JWT, server-side PostgreSQL seje |
+| E-pošta | Nodemailer prek SMTP oziroma console način za lokalni razvoj |
 | ORM | Drizzle ORM |
 | Baza | PostgreSQL 18 |
 | Register | javni OPSI PRS CSV |
@@ -135,6 +148,17 @@ Za MVP ni potreben Redis. Sync in batch opravila imajo vztrajno stanje v Postgre
 
 ```powershell
 copy .env.example .env
+```
+
+V `.env` zamenjaj tri `AUTH_*_SECRET` vrednosti. Naključno vrednost ustvariš z:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+Ukaz poženi trikrat in nato zaženi:
+
+```powershell
 docker compose up -d --build
 ```
 
@@ -166,7 +190,10 @@ db-init    Exited (0)
 
 | Funkcija | Naslov |
 |---|---|
+| Prijava | `http://localhost:3000/auth/login` |
 | Admin | `http://localhost:3000/admin` |
+| Administratorji | `http://localhost:3000/admin/users` |
+| Moj račun in seje | `http://localhost:3000/admin/account` |
 | OPSI register | `http://localhost:3000/admin/registry` |
 | Podjetja | `http://localhost:3000/admin/companies` |
 | Batch opravila | `http://localhost:3000/admin/generation-jobs` |
@@ -184,7 +211,29 @@ Ne uporabi `docker compose down -v`, razen kadar želiš namenoma izbrisati celo
 
 ---
 
-## 4. Prvi dejanski workflow
+## 4. Prvi administrator in prijava
+
+Javne registracije ni. Prvega administratorja ustvariš po končanem Docker buildu:
+
+```powershell
+docker compose exec api node apps/api/dist/bootstrap-admin.js --email "tvoj@email.si" --name "Tvoje ime"
+```
+
+Pri lokalnem `MAIL_MODE=console` se aktivacijska povezava izpiše neposredno v izhod bootstrap ukaza. Odpri to povezavo, nastavi geslo in se prijavi na `/auth/login`. Po pravilnem geslu je 2FA vedno obvezen. Lokalno kodo prebereš z:
+
+```powershell
+docker compose logs -f api
+```
+
+Po prijavi lahko na `/admin/users` povabiš drugega administratorja. Povabilo je enkratno, ima rok in novi uporabnik si geslo nastavi sam. Vsak administrator lahko na `/admin/account` spremeni geslo in prekliče druge svoje seje.
+
+Access JWT in refresh token sta v brskalnikovih `HttpOnly` piškotkih, ki jih bere in posreduje samo strežniški Next.js BFF; brskalniški JavaScript ju ne more prebrati. Vsaka admin API zahteva poleg podpisa JWT preveri še aktivno server-side sejo v PostgreSQL-u.
+
+Podrobna lokalna in produkcijska nastavitev SMTP/HTTPS je v [docs/ADMIN_AUTH.md](docs/ADMIN_AUTH.md).
+
+---
+
+## 5. Prvi dejanski workflow
 
 ### Korak 1 — sinhroniziraj register
 
@@ -278,7 +327,7 @@ Po uspešni generaciji se status podjetja nastavi na `CONTENT_READY`, razen če 
 
 ---
 
-## 5. Klasifikacija niš
+## 6. Klasifikacija niš
 
 Podprte začetne niše:
 
@@ -302,7 +351,7 @@ Ker register ne vsebuje SKD dejavnosti, klasifikacija iz naziva ni vedno zaneslj
 
 ---
 
-## 6. Vsebina: brezplačna predloga ali OpenAI
+## 7. Vsebina: brezplačna predloga ali OpenAI
 
 Privzeto:
 
@@ -345,7 +394,7 @@ Pri testiranju OpenAI vedno začni z majhnim batchom, npr. 5 ali 10 podjetij.
 
 ---
 
-## 7. Konfiguracija registra
+## 8. Konfiguracija registra
 
 ```dotenv
 OPSI_PRS_CSV_URL=https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748/resource/beb70929-3d0d-41c6-9af2-25d525d906d3/download/opsiprs.csv
@@ -360,7 +409,19 @@ AI_NICHE_MIN_CONFIDENCE=0.72
 
 ---
 
-## 8. PostgreSQL model
+## 9. PostgreSQL model
+
+### Admin avtentikacija
+
+```text
+admin_users
+admin_invitations
+admin_login_challenges
+admin_sessions
+admin_audit_events
+```
+
+V bazi so samo hashi gesel, enkratnih skrivnosti in refresh tokenov. Access JWT se ne shranjuje. Revizijski dogodki beležijo pomembne varnostne spremembe.
 
 ### `companies`
 
@@ -419,13 +480,14 @@ Migracije:
 ```text
 database/migrations/001_initial.sql
 database/migrations/004_opsi_registry_v2.sql
+database/migrations/005_admin_auth.sql
 ```
 
 Številka `004` je namerna: izogne se konfliktu z morebitnimi eksperimentalnimi migracijami, ki so bile lokalno izvedene pred to različico.
 
 ---
 
-## 9. DBeaver povezava
+## 10. DBeaver povezava
 
 ```text
 Host: localhost
@@ -476,12 +538,19 @@ Več primerov je v [database/queries/opsi_registry.sql](database/queries/opsi_re
 
 ---
 
-## 10. REST API
+## 11. REST API
 
-Glavne nove poti:
+Glavne poti:
 
 | Metoda | Pot | Namen |
 |---|---|---|
+| `POST` | `/api/v1/auth/login` | preveri geslo in pošlje obvezno 2FA kodo |
+| `POST` | `/api/v1/auth/verify-2fa` | potrdi kodo in ustvari server-side sejo |
+| `POST` | `/api/v1/auth/refresh` | rotira refresh token in izda nov access JWT |
+| `POST` | `/api/v1/auth/logout` | prekliče trenutno sejo |
+| `GET` | `/api/v1/auth/me` | trenutni administrator |
+| `GET` | `/api/v1/auth/sessions` | uporabnikove seje |
+| `GET/POST` | `/api/v1/admin/users` | pregled in povabilo administratorjev |
 | `GET` | `/api/v1/admin/registry/overview` | stanje registra in zadnji sync |
 | `POST` | `/api/v1/admin/registry/sync` | zagon OPSI CSV synca |
 | `GET` | `/api/v1/admin/registry/sync-jobs/:id` | napredek synca |
@@ -502,7 +571,7 @@ Primeri so v [docs/API_EXAMPLES.md](docs/API_EXAMPLES.md).
 
 ---
 
-## 11. Razvojni ukazi
+## 12. Razvojni ukazi
 
 ```bash
 npm run typecheck
@@ -530,7 +599,7 @@ docker compose up -d --build
 
 ---
 
-## 12. Statični izvoz
+## 13. Statični izvoz
 
 ```bash
 npm run export:static -- SLUG
@@ -554,18 +623,24 @@ npm run export:static -- SLUG --approved
 
 ---
 
-## 13. Struktura projekta
+## 14. Struktura projekta
 
 ```text
 website-factory-mvp/
 ├── apps/
 │   ├── api/
+│   │   ├── src/auth/
+│   │   ├── src/routes/auth.ts
+│   │   ├── src/routes/admin-users.ts
 │   │   ├── src/routes/registry.ts
 │   │   ├── src/routes/demo-jobs.ts
 │   │   ├── src/services/registry/
 │   │   ├── src/services/demo-generation-job-service.ts
 │   │   └── ...
 │   └── web/
+│       ├── app/auth/
+│       ├── app/admin/users/
+│       ├── app/admin/account/
 │       ├── app/admin/registry/
 │       ├── app/admin/companies/
 │       ├── app/admin/generation-jobs/
@@ -581,7 +656,7 @@ website-factory-mvp/
 
 ---
 
-## 14. Preverjanje po nadgradnji
+## 15. Preverjanje po nadgradnji
 
 ```powershell
 npm run typecheck
@@ -592,13 +667,16 @@ docker compose ps
 
 Nato:
 
-1. odpri `/admin/registry`,
-2. zaženi sync,
-3. preveri zapise v DBeaverju,
-4. na `/admin/companies` filtriraj `source=opsi_prs`,
-5. za test izberi 3–5 podjetij,
-6. uporabi `rules + mock`,
-7. preveri job in demo strani,
-8. šele nato vključi OpenAI.
+1. ustvari prvega administratorja z `bootstrap-admin.js`,
+2. aktiviraj račun in preveri obvezni e-poštni 2FA,
+3. v inkognito oknu preveri, da `/admin` preusmeri na `/auth/login`,
+4. odpri `/admin/registry`,
+5. zaženi sync,
+6. preveri zapise v DBeaverju,
+7. na `/admin/companies` filtriraj `source=opsi_prs`,
+8. za test izberi 3–5 podjetij,
+9. uporabi `rules + mock`,
+10. preveri job in demo strani,
+11. šele nato vključi OpenAI.
 
 Podrobna namestitev drop-in nadgradnje je v `DROP_IN_INSTALL.md` znotraj ZIP-a.

@@ -20,7 +20,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { config } from '../config.js';
+import { requireAdminAuth } from '../auth/middleware.js';
 import {
   bulkUpdateCompanyStatus,
   createCompany,
@@ -41,6 +41,7 @@ import {
 } from '../services/site-service.js';
 import { demoJobRoutes } from './demo-jobs.js';
 import { registryRoutes } from './registry.js';
+import { adminUserRoutes } from './admin-users.js';
 
 const uuidParamsSchema = z.object({ id: z.string().uuid() });
 const errorSchema = z.object({ error: z.string(), message: z.string() });
@@ -64,19 +65,11 @@ const companyListQuerySchema = z.object({
 export const adminRoutes: FastifyPluginAsync = async (app) => {
   const api = app.withTypeProvider<ZodTypeProvider>();
 
-  api.addHook('onRequest', async (request, reply) => {
-    if (!config.ADMIN_API_KEY) return;
-    const supplied = request.headers['x-admin-api-key'];
-    if (supplied !== config.ADMIN_API_KEY) {
-      return reply.code(401).send({
-        error: 'UNAUTHORIZED',
-        message: 'A valid x-admin-api-key header is required.',
-      });
-    }
-  });
+  api.addHook('onRequest', requireAdminAuth);
 
   await api.register(registryRoutes, { prefix: '/registry' });
   await api.register(demoJobRoutes, { prefix: '/generation-jobs' });
+  await api.register(adminUserRoutes, { prefix: '/users' });
 
   api.get(
     '/metadata',

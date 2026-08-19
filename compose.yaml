@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-website_factory}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-website_factory}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
@@ -31,7 +31,6 @@ services:
     environment: &api-environment
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-website_factory}:${POSTGRES_PASSWORD:-website_factory}@postgres:5432/${POSTGRES_DB:-website_factory}
-      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key-change-before-production-12345}
       CONTENT_PROVIDER: ${CONTENT_PROVIDER:-mock}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.6-luna}
@@ -41,9 +40,40 @@ services:
       OPSI_PRS_CSV_URL: ${OPSI_PRS_CSV_URL:-https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748/resource/beb70929-3d0d-41c6-9af2-25d525d906d3/download/opsiprs.csv}
       OPSI_IMPORT_BATCH_SIZE: ${OPSI_IMPORT_BATCH_SIZE:-500}
       OPSI_IMPORT_TIMEOUT_MS: ${OPSI_IMPORT_TIMEOUT_MS:-7200000}
-      OPSI_IMPORT_USER_AGENT: ${OPSI_IMPORT_USER_AGENT:-WebsiteFactoryMVP/0.2}
+      OPSI_IMPORT_USER_AGENT: ${OPSI_IMPORT_USER_AGENT:-WebsiteFactoryMVP/0.3}
       OPSI_MIN_EXPECTED_ROWS: ${OPSI_MIN_EXPECTED_ROWS:-100000}
-      WEB_ORIGIN: http://localhost:${WEB_PORT:-3000}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-http://localhost:3000}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-local-development-jwt-secret-change-before-public-deploy-2026}
+      AUTH_OTP_SECRET: ${AUTH_OTP_SECRET:-local-development-otp-secret-change-before-public-deploy-2026}
+      AUTH_REFRESH_SECRET: ${AUTH_REFRESH_SECRET:-local-development-refresh-secret-change-before-public-deploy-2026}
+      AUTH_ISSUER: ${AUTH_ISSUER:-website-factory-api}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-website-factory-admin}
+      AUTH_ACCESS_TTL_SECONDS: ${AUTH_ACCESS_TTL_SECONDS:-600}
+      AUTH_REFRESH_TTL_SECONDS: ${AUTH_REFRESH_TTL_SECONDS:-604800}
+      AUTH_OTP_TTL_SECONDS: ${AUTH_OTP_TTL_SECONDS:-600}
+      AUTH_INVITE_TTL_SECONDS: ${AUTH_INVITE_TTL_SECONDS:-86400}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_OTP_MAX_ATTEMPTS: ${AUTH_OTP_MAX_ATTEMPTS:-5}
+      AUTH_OTP_MAX_RESENDS: ${AUTH_OTP_MAX_RESENDS:-3}
+      AUTH_MAX_LOGIN_ATTEMPTS: ${AUTH_MAX_LOGIN_ATTEMPTS:-5}
+      AUTH_LOCKOUT_SECONDS: ${AUTH_LOCKOUT_SECONDS:-900}
+      AUTH_SESSION_TOUCH_SECONDS: ${AUTH_SESSION_TOUCH_SECONDS:-300}
+      AUTH_REFRESH_REUSE_GRACE_SECONDS: ${AUTH_REFRESH_REUSE_GRACE_SECONDS:-10}
+      AUTH_SCRYPT_N: ${AUTH_SCRYPT_N:-32768}
+      AUTH_SCRYPT_R: ${AUTH_SCRYPT_R:-8}
+      AUTH_SCRYPT_P: ${AUTH_SCRYPT_P:-3}
+      AUTH_DEBUG_LINKS: ${AUTH_DEBUG_LINKS:-true}
+      MAIL_MODE: ${MAIL_MODE:-console}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Website Factory}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       LOG_LEVEL: info
       REPO_ROOT: /app
     depends_on:
@@ -66,7 +96,7 @@ services:
       HOST: 0.0.0.0
       PORT: 4000
     ports:
-      - "${API_PORT:-4000}:4000"
+      - "127.0.0.1:${API_PORT:-4000}:4000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,14 +119,20 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
     restart: unless-stopped
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: http://api:4000
-      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key-change-before-production-12345}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_ACCESS_TTL_SECONDS: ${AUTH_ACCESS_TTL_SECONDS:-600}
+      AUTH_REFRESH_TTL_SECONDS: ${AUTH_REFRESH_TTL_SECONDS:-604800}
+      AUTH_OTP_TTL_SECONDS: ${AUTH_OTP_TTL_SECONDS:-600}
+      AUTH_INVITE_TTL_SECONDS: ${AUTH_INVITE_TTL_SECONDS:-86400}
       NEXT_TELEMETRY_DISABLED: 1
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy

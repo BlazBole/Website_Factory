@@ -11,7 +11,8 @@ RUN npm install --workspaces --include-workspace-root --no-audit --no-fund
 
 FROM dependencies AS builder
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+ARG AUTH_COOKIE_SECURE=false
+ENV NEXT_TELEMETRY_DISABLED=1 AUTH_COOKIE_SECURE=${AUTH_COOKIE_SECURE}
 COPY tsconfig.base.json ./tsconfig.base.json
 COPY apps/web ./apps/web
 COPY packages/contracts ./packages/contracts

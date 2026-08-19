@@ -1905,3 +1905,178 @@ code {
   color: var(--text-muted);
   font-size: 0.92rem;
 }
+
+/* Authentication and closed admin access */
+
+.auth-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 32px 18px;
+  background:
+    radial-gradient(circle at 15% 5%, rgba(59, 130, 246, 0.16), transparent 34%),
+    radial-gradient(circle at 85% 90%, rgba(16, 185, 129, 0.12), transparent 30%),
+    #eef2f7;
+}
+
+.auth-card {
+  width: min(100%, 520px);
+  padding: clamp(28px, 5vw, 44px);
+  background: #ffffff;
+  border: 1px solid #dfe5ec;
+  border-radius: 22px;
+  box-shadow: 0 24px 70px rgba(18, 32, 55, 0.13);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.auth-brand strong {
+  font-size: 1rem;
+}
+
+.auth-card h1 {
+  margin-bottom: 12px;
+}
+
+.auth-intro,
+.auth-footnote,
+.password-help {
+  color: var(--admin-muted);
+}
+
+.auth-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.auth-secondary-form {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.auth-footnote {
+  margin: 24px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--admin-border);
+  font-size: 0.8rem;
+}
+
+.otp-input {
+  text-align: center;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: 0.32em;
+}
+
+.password-help {
+  margin: -4px 0 0;
+  font-size: 0.82rem;
+}
+
+.alert {
+  padding: 13px 15px;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 0.87rem;
+  overflow-wrap: anywhere;
+}
+
+.alert a {
+  text-decoration: underline;
+}
+
+.alert-error {
+  color: #8f251e;
+  background: #fdf0ef;
+  border-color: #f3c7c2;
+}
+
+.alert-success {
+  color: #0b6640;
+  background: #eaf8f1;
+  border-color: #bfe7d1;
+}
+
+.alert-warning {
+  color: #795400;
+  background: #fff8df;
+  border-color: #efd88d;
+}
+
+.sidebar-account {
+  display: grid;
+  gap: 3px;
+  margin-top: auto;
+  padding: 15px 10px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.sidebar-account strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-account small {
+  overflow: hidden;
+  color: #91a0b5;
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-logout {
+  margin-top: 10px;
+  padding: 7px 10px;
+  color: #d7deea;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.sidebar-logout:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.table-actions-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.table-actions-wrap .button {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  .auth-card {
+    padding: 26px 20px;
+    border-radius: 16px;
+  }
+
+  .otp-input {
+    font-size: 1.25rem;
+    letter-spacing: 0.2em;
+  }
+}

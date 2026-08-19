@@ -1,11 +1,55 @@
 # REST API primeri
 
+Admin API nima več statičnega API ključa. Uporablja kratek Bearer access JWT, ki nastane šele po geslu in obvezni e-poštni 2FA kodi. V običajnem brskalniškem toku Next.js BFF token shrani v `HttpOnly` piškotek; spodnji `curl` primer je namenjen samo lokalnemu razvoju in Swagger/API diagnostiki.
+
 ```bash
 export API=http://localhost:4000
-export ADMIN_API_KEY=local-admin-key-change-before-production-12345
 ```
 
-Na Windows PowerShell lahko vrednosti vpišeš neposredno v ukaz ali uporabiš `$env:API` in `$env:ADMIN_API_KEY`.
+## 1. Pridobi challenge po e-pošti in geslu
+
+```bash
+LOGIN=$(curl -sS -X POST "$API/api/v1/auth/login" \
+  -H 'content-type: application/json' \
+  -d '{"email":"admin@example.com","password":"TVOJE_DOLGO_GESLO"}')
+
+echo "$LOGIN"
+export CHALLENGE_TOKEN=$(echo "$LOGIN" | jq -r '.challengeToken')
+```
+
+Pri `MAIL_MODE=console` preberi kodo z:
+
+```bash
+docker compose logs api --tail 100
+```
+
+## 2. Potrdi 2FA in pridobi access JWT
+
+```bash
+TOKENS=$(curl -sS -X POST "$API/api/v1/auth/verify-2fa" \
+  -H 'content-type: application/json' \
+  -d "{\"challengeToken\":\"$CHALLENGE_TOKEN\",\"code\":\"12345678\"}")
+
+export ACCESS_TOKEN=$(echo "$TOKENS" | jq -r '.accessToken')
+export REFRESH_TOKEN=$(echo "$TOKENS" | jq -r '.refreshToken')
+```
+
+Tokenov ne zapisuj v Git, loge ali trajne shell skripte. Access JWT je kratkoživ.
+
+## 3. Obnova access JWT-ja
+
+```bash
+TOKENS=$(curl -sS -X POST "$API/api/v1/auth/refresh" \
+  -H 'content-type: application/json' \
+  -d "{\"refreshToken\":\"$REFRESH_TOKEN\"}")
+
+export ACCESS_TOKEN=$(echo "$TOKENS" | jq -r '.accessToken')
+export REFRESH_TOKEN=$(echo "$TOKENS" | jq -r '.refreshToken')
+```
+
+Refresh token se ob uspešni obnovi rotira; vedno shrani najnovejšo vrednost.
+
+Na Windows PowerShell lahko vrednosti vpišeš neposredno ali uporabiš `$env:API` in `$env:ACCESS_TOKEN`.
 
 ## Health
 
@@ -17,7 +61,7 @@ curl "$API/health"
 
 ```bash
 curl "$API/api/v1/admin/registry/overview" \
-  -H "x-admin-api-key: $ADMIN_API_KEY"
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 ## Zaženi CSV sync
@@ -25,7 +69,7 @@ curl "$API/api/v1/admin/registry/overview" \
 ```bash
 curl -X POST "$API/api/v1/admin/registry/sync" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{"force":false}'
 ```
 
@@ -33,7 +77,7 @@ curl -X POST "$API/api/v1/admin/registry/sync" \
 
 ```bash
 curl "$API/api/v1/admin/registry/sync-jobs/JOB_UUID" \
-  -H "x-admin-api-key: $ADMIN_API_KEY"
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 ## Preklic synca
@@ -41,7 +85,7 @@ curl "$API/api/v1/admin/registry/sync-jobs/JOB_UUID" \
 ```bash
 curl -X POST "$API/api/v1/admin/registry/sync-jobs/JOB_UUID/cancel" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{}'
 ```
 
@@ -49,7 +93,7 @@ curl -X POST "$API/api/v1/admin/registry/sync-jobs/JOB_UUID/cancel" \
 
 ```bash
 curl "$API/api/v1/admin/companies?page=1&limit=50&source=opsi_prs&sourceActive=true&isBranch=false&onlyWithoutSite=true&city=Kranj" \
-  -H "x-admin-api-key: $ADMIN_API_KEY"
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 ## Nastavi status označenih podjetij
@@ -57,7 +101,7 @@ curl "$API/api/v1/admin/companies?page=1&limit=50&source=opsi_prs&sourceActive=t
 ```bash
 curl -X PATCH "$API/api/v1/admin/companies/bulk-status" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{
     "companyIds":["COMPANY_UUID_1","COMPANY_UUID_2"],
     "status":"QUALIFIED"
@@ -69,7 +113,7 @@ curl -X PATCH "$API/api/v1/admin/companies/bulk-status" \
 ```bash
 curl -X POST "$API/api/v1/admin/companies/COMPANY_UUID/generate" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{
     "provider":"mock",
     "classificationMode":"rules",
@@ -82,7 +126,7 @@ curl -X POST "$API/api/v1/admin/companies/COMPANY_UUID/generate" \
 ```bash
 curl -X POST "$API/api/v1/admin/generation-jobs" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{
     "selectionMode":"SELECTED",
     "companyIds":["COMPANY_UUID_1","COMPANY_UUID_2"],
@@ -103,7 +147,7 @@ curl -X POST "$API/api/v1/admin/generation-jobs" \
 ```bash
 curl -X POST "$API/api/v1/admin/generation-jobs" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{
     "selectionMode":"FILTERED",
     "companyIds":[],
@@ -129,7 +173,7 @@ Neomejen izbor zahteva izrecno potrditev:
 ```bash
 curl -X POST "$API/api/v1/admin/generation-jobs" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{
     "selectionMode":"ALL",
     "companyIds":[],
@@ -152,12 +196,12 @@ curl -X POST "$API/api/v1/admin/generation-jobs" \
 
 ```bash
 curl "$API/api/v1/admin/generation-jobs" \
-  -H "x-admin-api-key: $ADMIN_API_KEY"
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 ```bash
 curl "$API/api/v1/admin/generation-jobs/JOB_UUID" \
-  -H "x-admin-api-key: $ADMIN_API_KEY"
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 ## Preklic batcha
@@ -165,8 +209,46 @@ curl "$API/api/v1/admin/generation-jobs/JOB_UUID" \
 ```bash
 curl -X POST "$API/api/v1/admin/generation-jobs/JOB_UUID/cancel" \
   -H 'content-type: application/json' \
-  -H "x-admin-api-key: $ADMIN_API_KEY" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{}'
+```
+
+
+## Trenutni administrator
+
+```bash
+curl "$API/api/v1/auth/me" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+## Seje trenutnega administratorja
+
+```bash
+curl "$API/api/v1/auth/sessions" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+## Povabi drugega administratorja
+
+Javne registracije ni. To pot lahko uporabi samo že prijavljen administrator.
+
+```bash
+curl -X POST "$API/api/v1/admin/users" \
+  -H 'content-type: application/json' \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -d '{
+    "email":"drugi@example.com",
+    "fullName":"Drugi administrator"
+  }'
+```
+
+## Odjava
+
+```bash
+curl -X POST "$API/api/v1/auth/logout" \
+  -H 'content-type: application/json' \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -d "{\"refreshToken\":\"$REFRESH_TOKEN\"}"
 ```
 
 ## Javni demo JSON

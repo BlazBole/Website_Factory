@@ -21,7 +21,8 @@
     "db:seed": "node scripts/run-with-env.mjs npm run db:seed --workspace @website-factory/api",
     "screenshot": "tsx scripts/capture-preview.ts",
     "smoke": "node scripts/run-with-env.mjs node scripts/smoke.mjs",
-    "export:static": "tsx scripts/export-static.ts"
+    "export:static": "tsx scripts/export-static.ts",
+    "admin:bootstrap": "node scripts/run-with-env.mjs npm run admin:bootstrap --workspace @website-factory/api --"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -33,6 +34,10 @@
     "tsup": "^8.5.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
-    "vitest": "^4.0.0"
+    "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@fastify/swagger-ui": "^6.1.1",
+    "nodemailer": "^9.0.5"
   }
 }

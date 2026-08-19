@@ -1,4 +1,6 @@
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -11,7 +13,9 @@ import {
 import { ZodError } from 'zod';
 import { config } from './config.js';
 import { closeDatabase } from './db/client.js';
+import { AuthError } from './auth/errors.js';
 import { adminRoutes } from './routes/admin.js';
+import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { publicRoutes } from './routes/public.js';
 
@@ -24,27 +28,45 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  app.decorateRequest('adminAuth', null);
+
+  await app.register(helmet, { contentSecurityPolicy: false });
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: (_request, context) => ({
+      error: 'RATE_LIMITED',
+      message: `Preveč zahtev. Poskusi ponovno čez ${Math.ceil(context.ttl / 1000)} sekund.`,
+    }),
+  });
 
   await app.register(cors, {
     origin: config.WEB_ORIGIN.split(',').map((origin) => origin.trim()),
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['content-type', 'x-admin-api-key'],
+    allowedHeaders: ['content-type', 'authorization'],
+  });
+
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.url.startsWith('/api/v1/auth') || request.url.startsWith('/api/v1/admin')) {
+      reply.header('cache-control', 'no-store, max-age=0');
+      reply.header('pragma', 'no-cache');
+    }
+    return payload;
   });
 
   await app.register(swagger, {
     openapi: {
       info: {
         title: 'Website Factory MVP API',
-        description: 'REST API for OPSI registry sync, companies, persistent batch demo generation, and generated sites.',
-        version: '0.2.0',
+        description: 'REST API for closed admin authentication, OPSI registry sync, companies, persistent batch demo generation, and generated sites.',
+        version: '0.3.0',
       },
       servers: [{ url: 'http://localhost:4000', description: 'Local development' }],
       components: {
         securitySchemes: {
-          AdminApiKey: {
-            type: 'apiKey',
-            in: 'header',
-            name: 'x-admin-api-key',
+          BearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
           },
         },
       },
@@ -53,12 +75,15 @@ export async function buildApp(): Promise<FastifyInstance> {
     transformObject: jsonSchemaTransformObject,
   });
 
-  await app.register(swaggerUi, {
-    routePrefix: '/docs',
-    uiConfig: { docExpansion: 'list', deepLinking: true },
-  });
+  if (config.SWAGGER_ENABLED) {
+    await app.register(swaggerUi, {
+      routePrefix: '/docs',
+      uiConfig: { docExpansion: 'list', deepLinking: true },
+    });
+  }
 
   await app.register(healthRoutes);
+  await app.register(authRoutes, { prefix: '/api/v1/auth' });
   await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   await app.register(publicRoutes, { prefix: '/api/v1/public' });
 
@@ -73,6 +98,13 @@ export async function buildApp(): Promise<FastifyInstance> {
       validation?: unknown;
     };
     const message = error instanceof Error ? error.message : 'Unknown error';
+
+    if (error instanceof AuthError) {
+      return reply.code(error.statusCode).send({
+        error: error.code,
+        message: error.message,
+      });
+    }
 
     if (databaseError.code === '23505') {
       return reply.code(409).send({

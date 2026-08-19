@@ -17,6 +17,7 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 const timestamps = {
@@ -178,3 +179,88 @@ export type GenerationRow = typeof generations.$inferSelect;
 export type OpsiSyncJobRow = typeof opsiSyncJobs.$inferSelect;
 export type DemoGenerationJobRow = typeof demoGenerationJobs.$inferSelect;
 export type DemoGenerationItemRow = typeof demoGenerationItems.$inferSelect;
+
+export const adminUsers = pgTable('admin_users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull(),
+  fullName: text('full_name').notNull(),
+  role: text('role').notNull().default('ADMIN'),
+  status: text('status').notNull().default('PENDING'),
+  passwordHash: text('password_hash'),
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true, mode: 'date' }),
+  passwordChangedAt: timestamp('password_changed_at', { withTimezone: true, mode: 'date' }),
+  failedLoginCount: integer('failed_login_count').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true, mode: 'date' }),
+  invitedBy: uuid('invited_by').references((): AnyPgColumn => adminUsers.id, { onDelete: 'set null' }),
+  ...timestamps,
+});
+
+export const adminInvitations = pgTable('admin_invitations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => adminUsers.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true, mode: 'date' }),
+  invalidatedAt: timestamp('invalidated_at', { withTimezone: true, mode: 'date' }),
+  sentAt: timestamp('sent_at', { withTimezone: true, mode: 'date' }),
+  sendError: text('send_error'),
+  createdBy: uuid('created_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+export const adminLoginChallenges = pgTable('admin_login_challenges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => adminUsers.id, { onDelete: 'cascade' }),
+  challengeTokenHash: text('challenge_token_hash').notNull(),
+  otpHash: text('otp_hash').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  resendCount: integer('resend_count').notNull().default(0),
+  maxAttempts: integer('max_attempts').notNull().default(5),
+  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true, mode: 'date' }),
+  invalidatedAt: timestamp('invalidated_at', { withTimezone: true, mode: 'date' }),
+  requestedIp: text('requested_ip'),
+  userAgent: text('user_agent'),
+  sentAt: timestamp('sent_at', { withTimezone: true, mode: 'date' }),
+  sendError: text('send_error'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+export const adminSessions = pgTable('admin_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => adminUsers.id, { onDelete: 'cascade' }),
+  refreshTokenHash: text('refresh_token_hash').notNull(),
+  refreshVersion: integer('refresh_version').notNull().default(1),
+  refreshRotatedAt: timestamp('refresh_rotated_at', { withTimezone: true, mode: 'date' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
+  revokedReason: text('revoked_reason'),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+export const adminAuditEvents = pgTable('admin_audit_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  eventType: text('event_type').notNull(),
+  actorUserId: uuid('actor_user_id').references(() => adminUsers.id, { onDelete: 'set null' }),
+  targetUserId: uuid('target_user_id').references(() => adminUsers.id, { onDelete: 'set null' }),
+  sessionId: uuid('session_id').references(() => adminSessions.id, { onDelete: 'set null' }),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
+
+export type AdminUserRow = typeof adminUsers.$inferSelect;
+export type AdminInvitationRow = typeof adminInvitations.$inferSelect;
+export type AdminLoginChallengeRow = typeof adminLoginChallenges.$inferSelect;
+export type AdminSessionRow = typeof adminSessions.$inferSelect;

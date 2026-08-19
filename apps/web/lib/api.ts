@@ -1,4 +1,15 @@
+import 'server-only';
+
 import {
+  adminInvitationPreviewSchema,
+  adminInvitationResultSchema,
+  adminSessionListSchema,
+  adminUserListSchema,
+  adminUserSchema,
+  authLoginResponseSchema,
+  authMeSchema,
+  authMessageSchema,
+  authTokenPairSchema,
   bulkCompanyStatusResponseSchema,
   companySchema,
   companyWithSiteSchema,
@@ -15,6 +26,12 @@ import {
   siteListItemSchema,
   siteListSchema,
   siteSchema,
+  type AdminInvitationPreview,
+  type AdminInvitationResult,
+  type AdminSession,
+  type AdminUser,
+  type AuthLoginResponse,
+  type AuthTokenPair,
   type BulkCompanyStatusInput,
   type Company,
   type CompanyStatus,
@@ -33,10 +50,11 @@ import {
   type SiteListItem,
   type StartDemoGenerationJobInput,
 } from '@website-factory/contracts';
+import { cookies, headers as nextHeaders } from 'next/headers';
 import { z } from 'zod';
+import { accessCookieName } from './auth-cookie-config';
 
-const apiUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
-const adminApiKey = process.env.ADMIN_API_KEY;
+export const apiUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
 export class ApiError extends Error {
   constructor(
@@ -60,21 +78,149 @@ async function parseResponse<T>(response: Response, schema: z.ZodType<T>): Promi
   return schema.parse(payload);
 }
 
-export async function adminRequest<T>(
+
+async function addRequestContext(target: Headers): Promise<void> {
+  const requestHeaders = await nextHeaders();
+  const userAgent = requestHeaders.get('user-agent');
+  const forwardedFor = requestHeaders.get('x-forwarded-for');
+  const realIp = requestHeaders.get('x-real-ip');
+  if (userAgent) target.set('user-agent', userAgent);
+  if (forwardedFor) target.set('x-forwarded-for', forwardedFor);
+  else if (realIp) target.set('x-forwarded-for', realIp);
+}
+
+export async function publicApiRequest<T>(
   path: string,
   schema: z.ZodType<T>,
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('content-type', 'application/json');
-  if (adminApiKey) headers.set('x-admin-api-key', adminApiKey);
+  await addRequestContext(headers);
 
-  const response = await fetch(`${apiUrl}${path}`, {
-    ...init,
-    headers,
-    cache: 'no-store',
-  });
+  const response = await fetch(`${apiUrl}${path}`, { ...init, headers, cache: 'no-store' });
   return parseResponse(response, schema);
+}
+
+export async function authenticatedRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  init: RequestInit = {},
+): Promise<T> {
+  const cookieStore = await cookies();
+  const accessToken = cookieStore.get(accessCookieName)?.value;
+  if (!accessToken) throw new ApiError('Prijava je obvezna.', 401);
+
+  const headers = new Headers(init.headers);
+  headers.set('content-type', 'application/json');
+  headers.set('authorization', `Bearer ${accessToken}`);
+  await addRequestContext(headers);
+  const response = await fetch(`${apiUrl}${path}`, { ...init, headers, cache: 'no-store' });
+  return parseResponse(response, schema);
+}
+
+export const adminRequest = authenticatedRequest;
+
+export async function beginLoginRequest(body: unknown): Promise<AuthLoginResponse> {
+  return publicApiRequest('/api/v1/auth/login', authLoginResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function verifyTwoFactorRequest(body: unknown): Promise<AuthTokenPair> {
+  return publicApiRequest('/api/v1/auth/verify-2fa', authTokenPairSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function resendTwoFactorRequest(body: unknown): Promise<AuthLoginResponse> {
+  return publicApiRequest('/api/v1/auth/resend-2fa', authLoginResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function inspectInvitationRequest(token: string): Promise<AdminInvitationPreview> {
+  return publicApiRequest('/api/v1/auth/invitation/inspect', adminInvitationPreviewSchema, {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}
+
+export async function activateInvitationRequest(body: unknown): Promise<void> {
+  await publicApiRequest('/api/v1/auth/activate', authMessageSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getCurrentAdminData(): Promise<AdminUser> {
+  const result = await authenticatedRequest('/api/v1/auth/me', authMeSchema);
+  return result.user;
+}
+
+export async function getAdminSessionsData(): Promise<AdminSession[]> {
+  return authenticatedRequest('/api/v1/auth/sessions', adminSessionListSchema);
+}
+
+export async function revokeOwnSessionRequest(id: string): Promise<void> {
+  await authenticatedRequest(`/api/v1/auth/sessions/${id}`, authMessageSchema, { method: 'DELETE' });
+}
+
+export async function changePasswordRequest(body: unknown): Promise<void> {
+  await authenticatedRequest('/api/v1/auth/change-password', authMessageSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function logoutCurrentSessionRequest(refreshToken?: string): Promise<void> {
+  const accessToken = (await cookies()).get(accessCookieName)?.value;
+  await publicApiRequest('/api/v1/auth/logout', authMessageSchema, {
+    method: 'POST',
+    headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
+    body: JSON.stringify({ ...(refreshToken ? { refreshToken } : {}) }),
+  });
+}
+
+
+export async function getAdminUsersData(): Promise<AdminUser[]> {
+  return authenticatedRequest('/api/v1/admin/users', adminUserListSchema);
+}
+
+export async function inviteAdminRequest(body: unknown): Promise<AdminInvitationResult> {
+  return authenticatedRequest('/api/v1/admin/users', adminInvitationResultSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function resendAdminInvitationRequest(id: string): Promise<AdminInvitationResult> {
+  return authenticatedRequest(
+    `/api/v1/admin/users/${id}/resend-invitation`,
+    adminInvitationResultSchema,
+    { method: 'POST', body: '{}' },
+  );
+}
+
+export async function updateAdminStatusRequest(id: string, status: 'ACTIVE' | 'DISABLED'): Promise<AdminUser> {
+  return authenticatedRequest(`/api/v1/admin/users/${id}/status`, adminUserSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function revokeAdminSessionsRequest(id: string): Promise<void> {
+  await authenticatedRequest(`/api/v1/admin/users/${id}/revoke-sessions`, authMessageSchema, {
+    method: 'POST',
+    body: '{}',
+  });
+}
+
+export async function deletePendingAdminRequest(id: string): Promise<void> {
+  await authenticatedRequest(`/api/v1/admin/users/${id}`, authMessageSchema, { method: 'DELETE' });
 }
 
 export async function getDashboardData(): Promise<Dashboard> {
@@ -150,12 +296,9 @@ export async function bulkUpdateCompanyStatusRequest(body: BulkCompanyStatusInpu
 }
 
 export async function deleteCompanyRequest(id: string): Promise<void> {
-  const response = await fetch(`${apiUrl}/api/v1/admin/companies/${id}`, {
+  await adminRequest(`/api/v1/admin/companies/${id}`, z.object({ success: z.boolean() }), {
     method: 'DELETE',
-    headers: adminApiKey ? { 'x-admin-api-key': adminApiKey } : {},
-    cache: 'no-store',
   });
-  if (!response.ok) throw new ApiError('Company could not be deleted.', response.status);
 }
 
 const generateEnvelopeSchema = z.object({ site: siteSchema, generation: generationSchema });

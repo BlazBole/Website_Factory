@@ -1,7 +1,9 @@
 'use client';
 
+import type { AdminUser } from '@website-factory/contracts';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { logoutAction } from '@/app/auth/actions';
 
 const links = [
   { href: '/admin', label: 'Nadzorna plošča', exact: true },
@@ -9,9 +11,11 @@ const links = [
   { href: '/admin/companies', label: 'Podjetja' },
   { href: '/admin/generation-jobs', label: 'Batch generiranje' },
   { href: '/admin/sites', label: 'Demo strani' },
+  { href: '/admin/users', label: 'Administratorji' },
+  { href: '/admin/account', label: 'Moj račun' },
 ];
 
-export function Sidebar() {
+export function Sidebar({ user }: { user: AdminUser }) {
   const pathname = usePathname();
 
   return (
@@ -35,9 +39,12 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="sidebar-footer">
-        <span className="status-dot" />
-        Lokalni MVP
+      <div className="sidebar-account">
+        <strong>{user.fullName}</strong>
+        <small>{user.email}</small>
+        <form action={logoutAction}>
+          <button className="sidebar-logout" type="submit">Odjava</button>
+        </form>
       </div>
     </aside>
   );
