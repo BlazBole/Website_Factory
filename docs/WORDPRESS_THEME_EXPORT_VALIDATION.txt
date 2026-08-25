@@ -1,0 +1,42 @@
+WEBSITE FACTORY WORDPRESS THEME EXPORT - VALIDATION
+Generated: 2026-08-25
+
+SCOPE
+- Admin UI for WordPress theme export
+- Protected Next.js ZIP route
+- WordPress classic theme generator
+- Client-editable Customizer settings
+- Forminator integration and fallback
+- Basic SEO fallback
+
+VALIDATED
+1. TypeScript syntax transpilation succeeded for all 7 changed/new TS/TSX source files.
+2. Targeted strict TypeScript compilation succeeded with:
+   - strict=true
+   - exactOptionalPropertyTypes=true
+   - noUncheckedIndexedAccess=true
+3. New relative import paths resolve in the merged project tree.
+4. Runtime builder generated a theme with 22 files.
+5. Generated theme contains style.css, index.php, functions.php, front-page.php, header.php, footer.php, screenshot.png and theme.json.
+6. Every generated PHP file passed `php -l`.
+7. Generated screenshot is a valid 1200 x 900 RGB PNG.
+8. Theme defaults are Base64-wrapped JSON data and are not generated as executable PHP source.
+9. Theme folder and ZIP names are normalized to ASCII slugs.
+10. Theme display name strips control characters, HTML angle brackets and CSS comment terminators.
+11. Forminator form ID is constrained to a non-negative safe integer before export and escaped with absint in PHP.
+12. Export route rejects non-PUBLISHED sites.
+13. Generated public output uses WordPress sanitization/escaping and delegates public form processing to Forminator.
+14. Drop-in ZIP contains no .env, secrets, node_modules, package-lock.json, database data or Docker volumes.
+15. ZIP integrity was checked with `unzip -t`.
+
+LOCAL CHECKS REQUIRED AFTER OVERLAY
+- npm install
+- npm run typecheck
+- npm run test
+- docker compose up -d --build
+- Download one theme from the admin UI
+- Install it on a staging WordPress instance
+- Install Forminator, connect a form ID and submit a real test
+
+ENVIRONMENT LIMITATION
+The artifact environment does not contain the user's exact current npm installation or Docker daemon. Therefore the full monorepo Next.js build and live WordPress browser test must be completed locally. The generator library, emitted theme structure and generated PHP were validated independently.

@@ -29,6 +29,7 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
   const updateAction = updateSiteAction.bind(null, data.site.id, data.site.slug);
   const publishAction = publishSiteAction.bind(null, data.site.id, data.site.slug);
   const unpublishAction = unpublishSiteAction.bind(null, data.site.id, data.site.slug);
+  const companyName = data.company.displayName ?? data.company.legalName;
 
   return (
     <div className="page-stack">
@@ -36,7 +37,7 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
         <div>
           <Link className="back-link" href="/admin/sites">← Nazaj na demo strani</Link>
           <div className="title-row">
-            <h1>{data.company.displayName ?? data.company.legalName}</h1>
+            <h1>{companyName}</h1>
             <Badge tone={data.site.status === 'PUBLISHED' ? 'success' : 'info'}>
               {siteStatusLabels[data.site.status]}
             </Badge>
@@ -61,7 +62,14 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
             <div><dt>Tema</dt><dd>{themeLabels[data.site.theme]}</dd></div>
             <div><dt>Ponudnik</dt><dd>{data.site.provider ? providerLabels[data.site.provider] : '—'}</dd></div>
             <div><dt>Model</dt><dd>{data.site.model ?? '—'}</dd></div>
-            <div><dt>Generirano</dt><dd>{data.site.generatedAt ? new Intl.DateTimeFormat('sl-SI', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.site.generatedAt)) : '—'}</dd></div>
+            <div>
+              <dt>Generirano</dt>
+              <dd>
+                {data.site.generatedAt
+                  ? new Intl.DateTimeFormat('sl-SI', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.site.generatedAt))
+                  : '—'}
+              </dd>
+            </div>
           </dl>
         </article>
 
@@ -81,6 +89,84 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
             )}
           </div>
         </article>
+      </section>
+
+      <section className="card">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">WordPress tema</p>
+            <h2>Generiraj namestljiv WordPress theme ZIP</h2>
+          </div>
+          <span className="muted">Isti WebsiteContent, ista barvna tema, urejanje besedil in Forminator kontaktni obrazec.</span>
+        </div>
+        <p>
+          Paket vsebuje pravo klasično WordPress temo z datotekami <code>functions.php</code>, <code>front-page.php</code>,
+          <code>style.css</code>, Customizer nastavitvami, osnovnim SEO fallbackom in pripravljeno Forminator sekcijo.
+          Stranka lahko besedila spreminja v <strong>Videz → Prilagodi → Website Factory – vsebina</strong>.
+        </p>
+
+        {data.site.status === 'PUBLISHED' ? (
+          <form action={`/admin/sites/${data.site.id}/wordpress-export`} method="get" className="generation-form">
+            <label className="field compact-field">
+              <span>Ime WordPress teme</span>
+              <input
+                name="themeName"
+                maxLength={80}
+                defaultValue={`${companyName} – Website Factory`}
+                placeholder="Ime podjetja – Website Factory"
+              />
+            </label>
+            <label className="field compact-field">
+              <span>Forminator ID (neobvezno)</span>
+              <input name="forminatorId" type="number" min="0" step="1" placeholder="npr. 123" />
+              <small>Če ID še ni znan, ga stranka ali skrbnik nastavi pozneje v WordPress Customizerju.</small>
+            </label>
+            <button className="button button-primary" type="submit">Prenesi WordPress theme ZIP</button>
+          </form>
+        ) : (
+          <div className="notice notice-warning">
+            Najprej preglej vsebino in klikni <strong>Označi kot objavljeno</strong>. WordPress export je namenoma blokiran
+            za nepreverjene demo strani.
+          </div>
+        )}
+
+        <div className="notice" style={{ marginTop: 18 }}>
+          <strong>Po namestitvi:</strong> v WordPressu namesti najnovejši Forminator, ustvari kontaktni obrazec, nastavi
+          obvestila in zaščito pred neželeno pošto ter njegov številčni ID vnesi pod Kontakt in Forminator. Tema v ZIP-u
+          ne vključuje vtičnika, ker se mora Forminator posodabljati ločeno.
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Statični produkcijski paket</p>
+            <h2>Izvozi isto stran kot samostojen HTML/CSS/JS ZIP</h2>
+          </div>
+          <span className="muted">Za cPanel, DirectAdmin, FTP/SFTP, Nginx, Apache ali drug statični hosting.</span>
+        </div>
+        <p>
+          Export uporabi isti WebsiteContent, isto temo in isti vizualni template kot demo, odstrani demo opozorilo in
+          pripravi produkcijske datoteke. Node.js na strankinem hostingu ni potreben.
+        </p>
+        {data.site.status === 'PUBLISHED' ? (
+          <form action={`/admin/sites/${data.site.id}/export`} method="get" className="generation-form">
+            <label className="field compact-field">
+              <span>Domena stranke (priporočeno)</span>
+              <input name="domain" placeholder="https://www.podjetje.si" inputMode="url" />
+            </label>
+            <button className="button button-secondary" type="submit">Prenesi static production ZIP</button>
+          </form>
+        ) : (
+          <div className="notice notice-warning">
+            Najprej preglej vsebino in klikni <strong>Označi kot objavljeno</strong>. Produkcijski export je namenoma
+            blokiran za nepreverjene demo strani.
+          </div>
+        )}
+        <p className="muted" style={{ marginTop: 16 }}>
+          ZIP vsebuje index.html, assets/styles.css, assets/site.js, robots.txt, .htaccess, site.json, navodila za
+          deployment in ob vneseni domeni tudi sitemap.xml + canonical URL.
+        </p>
       </section>
 
       <section className="card">

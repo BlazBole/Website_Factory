@@ -680,3 +680,7 @@ Nato:
 11. šele nato vključi OpenAI.
 
 Podrobna namestitev drop-in nadgradnje je v `DROP_IN_INSTALL.md` znotraj ZIP-a.
+
+## Production static export
+
+Reviewed demo sites can be exported from **Admin > Demo strani > site detail** as a standalone HTML/CSS/JS ZIP for the customer's own hosting. The production export reuses the same content, theme and visual template as the demo and does not require Node.js at runtime. See [`docs/STATIC_EXPORT.md`](docs/STATIC_EXPORT.md).
