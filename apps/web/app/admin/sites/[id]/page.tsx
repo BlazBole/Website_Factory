@@ -1,9 +1,10 @@
+import { resolveWebsiteExperience } from '@website-factory/contracts';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge } from '@/components/badge';
 import { SubmitButton } from '@/components/submit-button';
 import { ApiError, getMetadataData, getSiteData } from '@/lib/api';
-import { providerLabels, siteStatusLabels, themeLabels } from '@/lib/labels';
+import { providerLabels, siteStatusLabels, themeLabels, websiteExperienceLabels } from '@/lib/labels';
 import {
   publishSiteAction,
   unpublishSiteAction,
@@ -30,6 +31,7 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
   const publishAction = publishSiteAction.bind(null, data.site.id, data.site.slug);
   const unpublishAction = unpublishSiteAction.bind(null, data.site.id, data.site.slug);
   const companyName = data.company.displayName ?? data.company.legalName;
+  const websiteExperience = resolveWebsiteExperience(data.company.niche);
 
   return (
     <div className="page-stack">
@@ -59,7 +61,8 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
           <p className="eyebrow">Metapodatki</p>
           <h2>Stanje generacije</h2>
           <dl className="detail-list">
-            <div><dt>Tema</dt><dd>{themeLabels[data.site.theme]}</dd></div>
+            <div><dt>Dizajn</dt><dd>{themeLabels[data.site.theme]}</dd></div>
+            <div><dt>Namenska predloga</dt><dd>{websiteExperienceLabels[websiteExperience]}</dd></div>
             <div><dt>Ponudnik</dt><dd>{data.site.provider ? providerLabels[data.site.provider] : '—'}</dd></div>
             <div><dt>Model</dt><dd>{data.site.model ?? '—'}</dd></div>
             <div>
@@ -97,7 +100,7 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
             <p className="eyebrow">WordPress tema</p>
             <h2>Generiraj namestljiv WordPress theme ZIP</h2>
           </div>
-          <span className="muted">Isti WebsiteContent, ista barvna tema, urejanje besedil in Forminator kontaktni obrazec.</span>
+          <span className="muted">Isti WebsiteContent, samodejno izbrana namenska predloga, urejanje besedil, Forminator in booking integracije.</span>
         </div>
         <p>
           Paket vsebuje pravo klasično WordPress temo z datotekami <code>functions.php</code>, <code>front-page.php</code>,
@@ -117,9 +120,31 @@ export default async function SiteDetailPage({ params }: { params: Params }) {
               />
             </label>
             <label className="field compact-field">
-              <span>Forminator ID (neobvezno)</span>
+              <span>Forminator ID kontaktnega obrazca (neobvezno)</span>
               <input name="forminatorId" type="number" min="0" step="1" placeholder="npr. 123" />
-              <small>Če ID še ni znan, ga stranka ali skrbnik nastavi pozneje v WordPress Customizerju.</small>
+              <small>Glavni kontaktni obrazec. ID lahko nastavite tudi pozneje v WordPress Customizerju.</small>
+            </label>
+            <label className="field compact-field">
+              <span>Način rezervacij / terminov</span>
+              <select name="bookingMode" defaultValue="auto">
+                <option value="auto">Samodejno – uporabi prvo razpoložljivo integracijo</option>
+                <option value="forminator">Forminator booking obrazec</option>
+                <option value="external">Zunanja booking povezava</option>
+                <option value="shortcode">Shortcode booking vtičnika</option>
+              </select>
+            </label>
+            <label className="field compact-field">
+              <span>Forminator ID za rezervacije (neobvezno)</span>
+              <input name="bookingForminatorId" type="number" min="0" step="1" placeholder="npr. 456" />
+            </label>
+            <label className="field compact-field">
+              <span>Zunanja booking povezava (neobvezno)</span>
+              <input name="bookingUrl" type="url" placeholder="https://booking.example.com/podjetje" />
+            </label>
+            <label className="field compact-field">
+              <span>Booking shortcode (neobvezno)</span>
+              <textarea name="bookingShortcode" rows={2} maxLength={500} placeholder='npr. [ameliastepbooking service=1]' />
+              <small>Vnesite samo shortcode zaupanja vrednega, nameščenega WordPress vtičnika.</small>
             </label>
             <button className="button button-primary" type="submit">Prenesi WordPress theme ZIP</button>
           </form>

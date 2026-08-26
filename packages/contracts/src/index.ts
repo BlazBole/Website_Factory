@@ -22,6 +22,72 @@ export const nicheValues = [
 ] as const;
 
 export const themeValues = ['slate', 'warm', 'emerald'] as const;
+export const themeSelectionValues = ['auto', ...themeValues] as const;
+export const websiteExperienceValues = [
+  'expert',
+  'appointment',
+  'rapid_service',
+  'project_showcase',
+  'local_business',
+] as const;
+
+type NicheValue = (typeof nicheValues)[number];
+type ThemeValue = (typeof themeValues)[number];
+type ThemeSelectionValue = (typeof themeSelectionValues)[number];
+type WebsiteExperienceValue = (typeof websiteExperienceValues)[number];
+
+export const nicheExperienceMap: Record<NicheValue, WebsiteExperienceValue> = {
+  accounting: 'expert',
+  electrician: 'rapid_service',
+  hairdresser: 'appointment',
+  car_service: 'rapid_service',
+  construction: 'project_showcase',
+  plumbing: 'rapid_service',
+  cleaning: 'project_showcase',
+  landscaping: 'project_showcase',
+  carpentry: 'project_showcase',
+  transport: 'rapid_service',
+  hospitality: 'local_business',
+  legal: 'expert',
+  health: 'appointment',
+  consulting: 'expert',
+  it_services: 'expert',
+  real_estate: 'project_showcase',
+  retail: 'local_business',
+  generic: 'expert',
+};
+
+export const nicheRecommendedThemeMap: Record<NicheValue, ThemeValue> = {
+  accounting: 'slate',
+  electrician: 'slate',
+  hairdresser: 'warm',
+  car_service: 'slate',
+  construction: 'warm',
+  plumbing: 'slate',
+  cleaning: 'emerald',
+  landscaping: 'emerald',
+  carpentry: 'warm',
+  transport: 'slate',
+  hospitality: 'warm',
+  legal: 'slate',
+  health: 'emerald',
+  consulting: 'slate',
+  it_services: 'slate',
+  real_estate: 'warm',
+  retail: 'warm',
+  generic: 'slate',
+};
+
+export function resolveWebsiteExperience(niche: NicheValue): WebsiteExperienceValue {
+  return nicheExperienceMap[niche];
+}
+
+export function resolveWebsiteTheme(
+  niche: NicheValue,
+  selection: ThemeSelectionValue = 'auto',
+): ThemeValue {
+  return selection === 'auto' ? nicheRecommendedThemeMap[niche] : selection;
+}
 export const companyStatusValues = [
   'NEW',
   'QUALIFIED',
@@ -66,6 +132,8 @@ export const adminUserStatusValues = ['PENDING', 'ACTIVE', 'DISABLED'] as const;
 
 export const nicheSchema = z.enum(nicheValues);
 export const themeSchema = z.enum(themeValues);
+export const themeSelectionSchema = z.enum(themeSelectionValues);
+export const websiteExperienceSchema = z.enum(websiteExperienceValues);
 export const companyStatusSchema = z.enum(companyStatusValues);
 export const siteStatusSchema = z.enum(siteStatusValues);
 export const generationStatusSchema = z.enum(generationStatusValues);
@@ -218,7 +286,7 @@ export const generationSchema = z.object({
 export const generateSiteInputSchema = z
   .object({
     provider: contentProviderSchema.optional(),
-    theme: themeSchema.optional(),
+    theme: themeSelectionSchema.optional(),
     classificationMode: nicheClassificationModeSchema.optional(),
   })
   .strict();
@@ -294,6 +362,8 @@ export const siteListSchema = z.array(siteListItemSchema);
 export const metadataSchema = z.object({
   niches: z.array(nicheSchema),
   themes: z.array(themeSchema),
+  themeSelections: z.array(themeSelectionSchema),
+  websiteExperiences: z.array(websiteExperienceSchema),
   companyStatuses: z.array(companyStatusSchema),
   siteStatuses: z.array(siteStatusSchema),
   providers: z.array(contentProviderSchema),
@@ -365,7 +435,7 @@ export const startDemoGenerationJobInputSchema = z
     }),
     maxCompanies: z.number().int().min(1).max(300000).nullable().optional(),
     provider: contentProviderSchema.optional(),
-    theme: themeSchema.default('slate'),
+    theme: themeSelectionSchema.default('auto'),
     classificationMode: nicheClassificationModeSchema.default('hybrid'),
     regenerateExisting: z.boolean().default(false),
     confirmation: z.string().trim().max(50).optional(),
@@ -406,7 +476,7 @@ export const demoGenerationJobSchema = z.object({
   companyFilter: generationCompanyFilterSchema,
   maxCompanies: z.number().int().positive().nullable(),
   provider: contentProviderSchema,
-  theme: themeSchema,
+  theme: themeSelectionSchema,
   classificationMode: nicheClassificationModeSchema,
   regenerateExisting: z.boolean(),
   requestedCount: z.number().int().nonnegative(),
@@ -579,6 +649,8 @@ export const changeAdminPasswordInputSchema = z
 
 export type Niche = z.infer<typeof nicheSchema>;
 export type Theme = z.infer<typeof themeSchema>;
+export type ThemeSelection = z.infer<typeof themeSelectionSchema>;
+export type WebsiteExperience = z.infer<typeof websiteExperienceSchema>;
 export type CompanyStatus = z.infer<typeof companyStatusSchema>;
 export type SiteStatus = z.infer<typeof siteStatusSchema>;
 export type ContentProvider = z.infer<typeof contentProviderSchema>;

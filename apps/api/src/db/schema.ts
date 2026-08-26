@@ -4,6 +4,7 @@ import type {
   DemoSelectionMode,
   GenerationCompanyFilter,
   NicheClassificationMode,
+  ThemeSelection,
   WebsiteContent,
 } from '@website-factory/contracts';
 import {
@@ -135,7 +136,7 @@ export const demoGenerationJobs = pgTable('demo_generation_jobs', {
     .default({ sourceActiveOnly: true, excludeBranches: true, onlyWithoutSite: true }),
   maxCompanies: integer('max_companies'),
   provider: text('provider').notNull(),
-  theme: text('theme').notNull(),
+  theme: text('theme').$type<ThemeSelection>().notNull(),
   classificationMode: text('classification_mode')
     .$type<NicheClassificationMode>()
     .notNull()

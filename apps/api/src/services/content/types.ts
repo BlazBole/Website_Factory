@@ -3,11 +3,13 @@ import type {
   ContentProvider,
   Theme,
   WebsiteContent,
+  WebsiteExperience,
 } from '@website-factory/contracts';
 
 export type ContentGenerationContext = {
   company: Company;
   theme: Theme;
+  experience: WebsiteExperience;
 };
 
 export type TokenUsage = {

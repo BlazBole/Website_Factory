@@ -1,7 +1,11 @@
 import JSZip from 'jszip';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ApiError, getSiteData } from '@/lib/api';
-import { buildWordPressThemeExport } from '@/lib/wordpress-theme-export';
+import {
+  bookingModeValues,
+  buildWordPressThemeExport,
+  type BookingMode,
+} from '@/lib/wordpress-theme-export';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +13,22 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 type Context = { params: Promise<{ id: string }> };
+
+
+function parseBookingMode(value: string | null): BookingMode | null {
+  if (value == null || value.trim() === '') return null;
+  return bookingModeValues.includes(value as BookingMode) ? (value as BookingMode) : null;
+}
+
+function parseOptionalUrl(value: string | null): string | null {
+  if (value == null || value.trim() === '') return null;
+  try {
+    const url = new URL(value.trim());
+    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 function parseForminatorId(value: string | null): number | null {
   if (value == null || value.trim() === '') return null;
@@ -38,10 +58,32 @@ export async function GET(request: NextRequest, { params }: Context): Promise<Ne
       return NextResponse.json({ message: 'Forminator ID mora biti nenegativno celo število.' }, { status: 400 });
     }
 
+    const bookingModeRaw = request.nextUrl.searchParams.get('bookingMode');
+    const bookingMode = parseBookingMode(bookingModeRaw);
+    if (bookingModeRaw && !bookingMode) {
+      return NextResponse.json({ message: 'Neveljaven način rezervacije.' }, { status: 400 });
+    }
+
+    const bookingForminatorId = parseForminatorId(request.nextUrl.searchParams.get('bookingForminatorId'));
+    if (bookingForminatorId !== null && Number.isNaN(bookingForminatorId)) {
+      return NextResponse.json({ message: 'Booking Forminator ID mora biti nenegativno celo število.' }, { status: 400 });
+    }
+
+    const bookingUrlRaw = request.nextUrl.searchParams.get('bookingUrl');
+    const bookingUrl = parseOptionalUrl(bookingUrlRaw);
+    if (bookingUrlRaw?.trim() && !bookingUrl) {
+      return NextResponse.json({ message: 'Booking URL mora biti veljaven HTTP ali HTTPS naslov.' }, { status: 400 });
+    }
+
     const themeName = request.nextUrl.searchParams.get('themeName');
+    const bookingShortcode = request.nextUrl.searchParams.get('bookingShortcode');
     const exported = buildWordPressThemeExport(data, {
       themeName,
       forminatorFormId,
+      bookingMode,
+      bookingForminatorId,
+      bookingUrl,
+      bookingShortcode,
     });
 
     const zip = new JSZip();

@@ -1,0 +1,46 @@
+Website Factory premium niche templates - validation report
+============================================================
+
+Scope
+-----
+The overlay adds automatic niche-to-experience routing, automatic visual-theme selection,
+a shared premium React/static renderer, and matching WordPress classic-theme output with
+Forminator and booking integration modes.
+
+Checks completed
+----------------
+- Syntax transpilation passed for all 33 changed/new TypeScript and TSX files.
+- Strict targeted TypeScript checks passed with noUncheckedIndexedAccess and
+  exactOptionalPropertyTypes enabled for:
+  - contracts and routing mappings,
+  - premium demo components,
+  - shared static assets,
+  - static production exporter,
+  - WordPress exporter and export routes,
+  - mock content provider.
+- All relative imports in changed TypeScript/TSX files resolve to existing project files.
+- All package.json files parse as valid JSON.
+- Shared CSS source and exported CSS asset are byte-for-byte identical.
+- CSS comments, quotes, and braces passed structural validation.
+- Exported browser JavaScript passed node --check.
+- WordPress exporter was compiled and executed for five representative profiles:
+  expert, appointment, rapid_service, project_showcase, and local_business.
+- Each generated WordPress theme contained 22 expected files.
+- 75 generated PHP files across the five themes passed php -l on PHP 8.4.
+- Embedded WordPress defaults were decoded and verified to contain the correct experience.
+- ZIP staging contains no .env, package-lock.json, node_modules, .next, database volume,
+  OPSI CSV, SMTP credential, or authentication secret.
+
+Environment limitation
+----------------------
+The preparation environment has no Docker daemon and no installed project npm workspace,
+so the complete project commands below were not executed here:
+
+  npm install
+  npm run typecheck
+  npm run test
+  docker compose up -d --build
+
+Run them locally after overlaying the drop-in. The targeted checks above exercise the new
+core code and the generated WordPress PHP output, but the local Docker build remains the
+final integration check against your exact repository and lockfile.

@@ -684,3 +684,13 @@ Podrobna namestitev drop-in nadgradnje je v `DROP_IN_INSTALL.md` znotraj ZIP-a.
 ## Production static export
 
 Reviewed demo sites can be exported from **Admin > Demo strani > site detail** as a standalone HTML/CSS/JS ZIP for the customer's own hosting. The production export reuses the same content, theme and visual template as the demo and does not require Node.js at runtime. See [`docs/STATIC_EXPORT.md`](docs/STATIC_EXPORT.md).
+
+---
+
+## 16. Premium niche templates and automatic routing
+
+Website Factory now derives a conversion-focused experience from each classified niche. Accounting and professional services receive a consultation-led page, hair and health businesses receive a booking experience, urgent trades receive a call-first page, project businesses receive a showcase/estimate page, and hospitality/retail receive a visit-oriented page.
+
+Generation forms support `Samodejno glede na nišo`, which resolves to one of three concrete visual themes: executive cobalt, warm editorial, or serene emerald. Demo, static export, and WordPress theme export share the same visual system and content model.
+
+Architecture and extension rules are documented in [`docs/TEMPLATE_EXPERIENCES.md`](docs/TEMPLATE_EXPERIENCES.md).

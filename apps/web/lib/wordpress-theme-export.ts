@@ -1,5 +1,5 @@
-import type { SiteListItem } from '@website-factory/contracts';
-import { renderCss } from './static-site-export';
+import { resolveWebsiteExperience, type SiteListItem, type WebsiteExperience } from '@website-factory/contracts';
+import { getExperiencePresentation } from './website-experience';
 import {
   renderChangelog,
   renderForminatorInstructions,
@@ -27,9 +27,16 @@ import {
 } from './wordpress-theme/php-templates';
 import { wordpressThemeScreenshotBase64 } from './wordpress-theme/screenshot';
 
+export const bookingModeValues = ['auto', 'forminator', 'external', 'shortcode'] as const;
+export type BookingMode = (typeof bookingModeValues)[number];
+
 export type WordPressThemeExportOptions = {
   themeName?: string | null;
   forminatorFormId?: number | null;
+  bookingMode?: BookingMode | null;
+  bookingForminatorId?: number | null;
+  bookingUrl?: string | null;
+  bookingShortcode?: string | null;
   exportedAt?: string;
 };
 
@@ -42,6 +49,7 @@ export type WordPressThemeExport = {
   themeName: string;
   themeSlug: string;
   zipFileName: string;
+  experience: WebsiteExperience;
   files: WordPressThemeExportFile[];
 };
 
@@ -69,14 +77,72 @@ function normalizeThemeName(value: string | null | undefined, companyName: strin
   return candidate || 'Website Factory Client Theme';
 }
 
-function normalizeForminatorId(value: number | null | undefined): number {
+function normalizePositiveId(value: number | null | undefined): number {
   if (value == null || !Number.isFinite(value)) return 0;
   return Math.max(0, Math.trunc(value));
 }
 
+function normalizeBookingMode(value: BookingMode | null | undefined): BookingMode {
+  return value && bookingModeValues.includes(value) ? value : 'auto';
+}
+
+function normalizeBookingUrl(value: string | null | undefined): string {
+  if (!value?.trim()) return '';
+  try {
+    const url = new URL(value.trim());
+    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizeShortcode(value: string | null | undefined): string {
+  return (value ?? '')
+    .replace(/[\0\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, 500);
+}
+
+function experienceProcess(experience: WebsiteExperience): Array<[string, string]> {
+  if (experience === 'appointment') {
+    return [
+      ['Izberite storitev', 'Najprej preverite, katera storitev najbolje ustreza vašim željam.'],
+      ['Predlagajte termin', 'Izberite razpoložljiv termin ali pošljite želene možnosti.'],
+      ['Prejmite potrditev', 'Izvajalec potrdi termin in morebitna navodila pred obiskom.'],
+    ];
+  }
+  if (experience === 'rapid_service') {
+    return [
+      ['Pokličite ali pišite', 'Posredujte lokacijo in kratek opis situacije.'],
+      ['Hitra uskladitev', 'Podjetje preveri razpoložljivost in potrebne informacije.'],
+      ['Dogovor izvedbe', 'Termin, obseg in pogoji se potrdijo neposredno.'],
+    ];
+  }
+  if (experience === 'project_showcase') {
+    return [
+      ['Predstavite idejo', 'Pošljite opis, okvirne mere ali fotografije izhodišča.'],
+      ['Pregled in vprašanja', 'Podjetje preveri podatke ter predlaga ogled ali dopolnitve.'],
+      ['Ocena in izvedba', 'Obseg, materiali, roki in cena se potrdijo pred začetkom.'],
+    ];
+  }
+  if (experience === 'local_business') {
+    return [
+      ['Preverite ponudbo', 'Poglejte glavne možnosti in informacije za obisk.'],
+      ['Potrdite razpoložljivost', 'Pred prihodom preverite termin, zalogo ali rezervacijo.'],
+      ['Obiščite ponudnika', 'Lokacijo in končne podrobnosti potrdite neposredno.'],
+    ];
+  }
+  return [
+    ['Uvodni pogovor', 'Na kratko opišite izhodišče, vprašanje in želeni rezultat.'],
+    ['Pregled možnosti', 'Podjetje preveri podatke in predlaga primeren pristop.'],
+    ['Dogovor sodelovanja', 'Obseg, roki in naslednji koraki se jasno potrdijo.'],
+  ];
+}
+
 function buildThemeDefaults(
   data: SiteListItem,
-  options: { exportedAt: string; forminatorFormId: number | null | undefined },
+  options: Required<Pick<WordPressThemeExportOptions, 'exportedAt'>> & WordPressThemeExportOptions,
 ): ThemeDefaults {
   const content = data.site.content;
   if (!content) throw new Error('Stran nima generirane vsebine.');
@@ -84,6 +150,9 @@ function buildThemeDefaults(
   const { company, site } = data;
   const companyName = company.displayName ?? company.legalName;
   const city = [company.postalCode, company.city].filter(Boolean).join(' ');
+  const experience = resolveWebsiteExperience(company.niche);
+  const presentation = getExperiencePresentation(company.niche);
+  const process = experienceProcess(experience);
   const defaults: ThemeDefaults = {
     wf_business_name: companyName,
     wf_legal_name: company.legalName,
@@ -94,36 +163,47 @@ function buildThemeDefaults(
     wf_city: city,
     wf_country_code: company.countryCode || 'SI',
     wf_theme_variant: site.theme,
+    wf_experience_profile: experience,
+    wf_experience_label: presentation.label,
 
-    wf_nav_services: 'Storitve',
-    wf_nav_about: 'O podjetju',
-    wf_nav_faq: 'Vprašanja',
-    wf_nav_contact: 'Kontakt',
+    wf_nav_services: presentation.navigation[0]?.label ?? 'Storitve',
+    wf_nav_experience: presentation.navigation[1]?.label ?? 'Kako poteka',
+    wf_nav_about: presentation.navigation[2]?.label ?? 'O podjetju',
+    wf_nav_contact: presentation.navigation[3]?.label ?? 'Kontakt',
 
+    wf_hero_kicker: presentation.heroKicker,
     wf_hero_eyebrow: content.hero.eyebrow,
     wf_hero_headline: content.hero.headline,
     wf_hero_subheadline: content.hero.subheadline,
-    wf_hero_primary_cta: content.hero.primaryCtaLabel,
-    wf_hero_secondary_cta: 'Preglej storitve',
-    wf_quick_contact_label: 'Hiter stik',
+    wf_hero_primary_cta: presentation.primaryLabel,
+    wf_hero_secondary_cta: presentation.secondaryLabel,
 
-    wf_services_eyebrow: 'Kaj lahko uredimo',
-    wf_services_title: 'Pregled možnih storitev',
-    wf_services_intro: 'Končni obseg se potrdi neposredno s podjetjem pred začetkom sodelovanja.',
+    wf_services_eyebrow: presentation.servicesEyebrow,
+    wf_services_title: presentation.servicesTitle,
+    wf_services_intro: presentation.servicesText,
+
+    wf_experience_eyebrow: presentation.conversionEyebrow,
+    wf_experience_title: presentation.conversionTitle,
+    wf_experience_text: presentation.conversionText,
 
     wf_about_eyebrow: 'Predstavitev',
     wf_about_title: content.about.title,
-
-    wf_faq_eyebrow: 'Pred povpraševanjem',
+    wf_faq_eyebrow: 'Pred prvim stikom',
     wf_faq_title: 'Pogosta vprašanja',
 
-    wf_contact_eyebrow: 'Naslednji korak',
+    wf_contact_eyebrow: presentation.conversionEyebrow,
     wf_cta_headline: content.cta.headline,
     wf_cta_text: content.cta.text,
     wf_cta_label: content.cta.label,
-    wf_form_title: 'Pošljite povpraševanje',
-    wf_form_intro: 'Izpolnite obrazec in odgovorili vam bomo v najkrajšem možnem času.',
-    wf_forminator_id: normalizeForminatorId(options.forminatorFormId),
+    wf_form_title: experience === 'appointment' ? 'Predlagajte termin' : experience === 'project_showcase' ? 'Opišite projekt' : 'Pošljite povpraševanje',
+    wf_form_intro: 'Izpolnite obrazec. Podjetje bo podatke uporabilo izključno za odgovor na vaše povpraševanje.',
+    wf_forminator_id: normalizePositiveId(options.forminatorFormId),
+
+    wf_booking_mode: normalizeBookingMode(options.bookingMode),
+    wf_booking_forminator_id: normalizePositiveId(options.bookingForminatorId),
+    wf_booking_url: normalizeBookingUrl(options.bookingUrl),
+    wf_booking_shortcode: normalizeShortcode(options.bookingShortcode),
+    wf_booking_button_label: 'Odprite rezervacijo',
 
     wf_seo_title: content.seo.title,
     wf_seo_description: content.seo.description,
@@ -150,6 +230,8 @@ function buildThemeDefaults(
 
   for (let index = 0; index < 3; index += 1) {
     defaults[`wf_about_paragraph_${index + 1}`] = content.about.paragraphs[index] ?? '';
+    defaults[`wf_process_${index + 1}_title`] = process[index]?.[0] ?? '';
+    defaults[`wf_process_${index + 1}_text`] = process[index]?.[1] ?? '';
   }
 
   return defaults;
@@ -165,19 +247,13 @@ export function buildWordPressThemeExport(
   const companyName = data.company.displayName ?? data.company.legalName;
   const themeName = normalizeThemeName(options.themeName, companyName);
   const themeSlug = `wf-${safeSlug(data.site.slug || companyName)}`.slice(0, 60).replace(/-+$/g, '');
-  const defaults = buildThemeDefaults(data, {
-    exportedAt,
-    forminatorFormId: options.forminatorFormId,
-  });
+  const experience = resolveWebsiteExperience(data.company.niche);
+  const presentation = getExperiencePresentation(data.company.niche);
+  const defaults = buildThemeDefaults(data, { ...options, exportedAt });
   const encodedDefaults = Buffer.from(JSON.stringify(defaults), 'utf8').toString('base64');
-  const completeCss = renderCss();
-  const baseCss = completeCss.split('/* OPSI registry and batch generation */')[0] ?? completeCss;
 
   const files: WordPressThemeExportFile[] = [
-    {
-      path: 'style.css',
-      content: renderThemeStyleCss({ themeName, themeSlug, baseCss }),
-    },
+    { path: 'style.css', content: renderThemeStyleCss({ themeName, themeSlug }) },
     { path: 'functions.php', content: renderFunctionsPhp(themeSlug) },
     { path: 'header.php', content: renderHeaderPhp() },
     { path: 'footer.php', content: renderFooterPhp() },
@@ -197,7 +273,7 @@ export function buildWordPressThemeExport(
     { path: 'theme.json', content: renderThemeJson(data.site.theme) },
     {
       path: 'README.txt',
-      content: renderReadme({ themeName, themeSlug, companyName, generatedAt: exportedAt }),
+      content: renderReadme({ themeName, themeSlug, companyName, generatedAt: exportedAt, experienceLabel: presentation.label }),
     },
     { path: 'FORMINATOR-SETUP.txt', content: renderForminatorInstructions() },
     { path: 'CHANGELOG.md', content: renderChangelog() },
@@ -208,6 +284,7 @@ export function buildWordPressThemeExport(
     themeName,
     themeSlug,
     zipFileName: `${themeSlug}.zip`,
+    experience,
     files,
   };
 }

@@ -398,7 +398,7 @@ async function runDemoGenerationJob(jobId: string): Promise<void> {
 
         const result = await generateSiteForCompany(item.companyId, {
           provider: job.provider as 'mock' | 'openai',
-          theme: job.theme as 'slate' | 'warm' | 'emerald',
+          theme: job.theme as 'auto' | 'slate' | 'warm' | 'emerald',
           classificationMode: job.classificationMode,
         });
         await db

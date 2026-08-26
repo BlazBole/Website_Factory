@@ -44,7 +44,7 @@ const company: Company = {
 describe('MockWebsiteContentProvider', () => {
   it('returns content that matches the shared schema', async () => {
     const provider = new MockWebsiteContentProvider();
-    const result = await provider.generate({ company, theme: 'slate' });
+    const result = await provider.generate({ company, theme: 'slate', experience: 'expert' });
     expect(websiteContentSchema.safeParse(result.content).success).toBe(true);
     expect(result.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
   });
@@ -59,6 +59,7 @@ describe('MockWebsiteContentProvider', () => {
         city: 'Zelo dolgo ime kraja, ki je bilo uvoženo iz zunanjega vira in ga je treba omejiti',
       },
       theme: 'slate',
+      experience: 'expert',
     });
     expect(websiteContentSchema.safeParse(result.content).success).toBe(true);
   });

@@ -11,7 +11,7 @@ import {
   nicheLabels,
   providerLabels,
   siteStatusLabels,
-  themeLabels,
+  themeSelectionLabels,
 } from '@/lib/labels';
 import {
   deleteCompanyAction,
@@ -91,8 +91,8 @@ export default async function CompanyDetailPage({ params }: { params: Params }) 
             </label>
             <label className="field compact-field">
               <span>Tema</span>
-              <select name="theme" defaultValue={data.site?.theme ?? 'slate'}>
-                {metadata.themes.map((theme) => <option key={theme} value={theme}>{themeLabels[theme]}</option>)}
+              <select name="theme" defaultValue={data.site?.theme ?? 'auto'}>
+                {metadata.themeSelections.map((theme) => <option key={theme} value={theme}>{themeSelectionLabels[theme]}</option>)}
               </select>
             </label>
             <SubmitButton pendingText="Generiram ...">{data.site ? 'Ponovno generiraj' : 'Generiraj demo'}</SubmitButton>

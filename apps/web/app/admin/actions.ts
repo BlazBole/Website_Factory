@@ -202,7 +202,7 @@ export async function startSelectedDemoJobAction(formData: FormData): Promise<vo
       onlyWithoutSite: !booleanValue(formData, 'regenerateExisting'),
     },
     provider: optionalValue(formData, 'provider'),
-    theme: value(formData, 'theme') || 'slate',
+    theme: value(formData, 'theme') || 'auto',
     classificationMode: value(formData, 'classificationMode') || 'hybrid',
     regenerateExisting: booleanValue(formData, 'regenerateExisting'),
   });
@@ -249,7 +249,7 @@ export async function startFilteredDemoJobAction(formData: FormData): Promise<vo
     filter,
     maxCompanies: optionalPositiveInteger(formData, 'maxCompanies'),
     provider: optionalValue(formData, 'provider'),
-    theme: value(formData, 'theme') || 'slate',
+    theme: value(formData, 'theme') || 'auto',
     classificationMode: value(formData, 'classificationMode') || 'hybrid',
     regenerateExisting: booleanValue(formData, 'regenerateExisting'),
     confirmation: optionalValue(formData, 'confirmation'),

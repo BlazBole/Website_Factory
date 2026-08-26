@@ -6,7 +6,7 @@ import {
   classificationModeLabels,
   demoJobStatusLabels,
   providerLabels,
-  themeLabels,
+  themeSelectionLabels,
 } from '@/lib/labels';
 
 export const dynamic = 'force-dynamic';
@@ -93,7 +93,7 @@ export default async function GenerationJobsPage() {
                         <small>{percentage}% · {formatNumber(job.succeededCount)} uspešnih · {formatNumber(job.failedCount)} napak</small>
                       </td>
                       <td>
-                        {providerLabels[job.provider]} · {themeLabels[job.theme]}
+                        {providerLabels[job.provider]} · {themeSelectionLabels[job.theme]}
                         <small>{classificationModeLabels[job.classificationMode]}</small>
                       </td>
                       <td className="actions-cell">

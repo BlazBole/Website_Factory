@@ -104,11 +104,14 @@ describe('WordPress theme export', () => {
     const exported = buildWordPressThemeExport(createSiteData(), {
       exportedAt: now,
       forminatorFormId: 123,
+      bookingMode: 'external',
+      bookingUrl: 'https://booking.example.com/racunovodstvo-primer',
     });
     const files = new Map(exported.files.map((file) => [file.path, file.content]));
 
     expect(exported.themeSlug).toBe('wf-racunovodstvo-primer');
     expect(exported.zipFileName).toBe('wf-racunovodstvo-primer.zip');
+    expect(exported.experience).toBe('expert');
     expect(files.has('style.css')).toBe(true);
     expect(files.has('index.php')).toBe(true);
     expect(files.has('functions.php')).toBe(true);
@@ -119,7 +122,9 @@ describe('WordPress theme export', () => {
 
     expect(String(files.get('style.css'))).toContain('Theme Name: Računovodstvo Primer – Website Factory');
     expect(String(files.get('inc/forminator.php'))).toContain('[forminator_form id="');
+    expect(String(files.get('inc/forminator.php'))).toContain('wf_theme_render_booking');
     expect(String(files.get('front-page.php'))).toContain('wf_theme_render_contact_form');
+    expect(String(files.get('header.php'))).toContain('wf-experience-');
   });
 
   it('stores generated content as encoded PHP defaults and a valid PNG screenshot', () => {
@@ -135,6 +140,7 @@ describe('WordPress theme export', () => {
     const defaults = JSON.parse(Buffer.from(encoded!, 'base64').toString('utf8')) as Record<string, unknown>;
     expect(defaults.wf_business_name).toBe('Računovodstvo Primer');
     expect(defaults.wf_forminator_id).toBe(456);
+    expect(defaults.wf_experience_profile).toBe('expert');
     expect(defaults.wf_service_1_title).toBe('Vodenje knjig');
 
     const screenshot = files.get('screenshot.png');
@@ -152,6 +158,26 @@ describe('WordPress theme export', () => {
 
     expect(firstCommentEnd > style.indexOf('Text Domain:')).toBe(true);
     expect(style).toContain('Theme Name: Client injected Theme');
+  });
+
+  it('exports an appointment template with configurable booking integration', () => {
+    const data = createSiteData();
+    data.company.niche = 'hairdresser';
+    data.site.theme = 'warm';
+    const exported = buildWordPressThemeExport(data, {
+      exportedAt: now,
+      bookingMode: 'shortcode',
+      bookingShortcode: '[bookingpress_form category=1]',
+    });
+    const config = String(exported.files.find((file) => file.path === 'inc/site-config.php')?.content ?? '');
+    const encoded = config.match(/\$wf_encoded_config = '([^']+)'/)?.[1];
+    const defaults = JSON.parse(Buffer.from(encoded!, 'base64').toString('utf8')) as Record<string, unknown>;
+
+    expect(exported.experience).toBe('appointment');
+    expect(defaults.wf_experience_profile).toBe('appointment');
+    expect(defaults.wf_booking_mode).toBe('shortcode');
+    expect(defaults.wf_booking_shortcode).toBe('[bookingpress_form category=1]');
+    expect(String(exported.files.find((file) => file.path === 'front-page.php')?.content ?? '')).toContain('id="termin"');
   });
 
 });

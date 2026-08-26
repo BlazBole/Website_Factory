@@ -14,7 +14,7 @@ import {
   nicheLabels,
   providerLabels,
   siteStatusLabels,
-  themeLabels,
+  themeSelectionLabels,
 } from '@/lib/labels';
 import {
   bulkCompanyStatusAction,
@@ -224,8 +224,8 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
               </label>
               <label className="field compact-field">
                 <span>Tema</span>
-                <select name="theme" defaultValue="slate">
-                  {metadata.themes.map((item) => <option key={item} value={item}>{themeLabels[item]}</option>)}
+                <select name="theme" defaultValue="auto">
+                  {metadata.themeSelections.map((item) => <option key={item} value={item}>{themeSelectionLabels[item]}</option>)}
                 </select>
               </label>
               <label className="check-field compact-check"><input name="regenerateExisting" type="checkbox" /> Regeneriraj obstoječe</label>
@@ -332,8 +332,8 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
           </label>
           <label className="field">
             <span>Tema</span>
-            <select name="theme" defaultValue="slate">
-              {metadata.themes.map((item) => <option key={item} value={item}>{themeLabels[item]}</option>)}
+            <select name="theme" defaultValue="auto">
+              {metadata.themeSelections.map((item) => <option key={item} value={item}>{themeSelectionLabels[item]}</option>)}
             </select>
           </label>
           <div className="batch-checks">

@@ -33,10 +33,8 @@ function withCookie(headerValue: string, name: string, value: string): string {
 }
 
 function loginRedirect(request: NextRequest): NextResponse {
-  const publicUrl =
-  process.env.AUTH_PUBLIC_URL ?? 'http://localhost:3000';
-
-  const url = new URL('/auth/login', publicUrl);  
+  const publicUrl = process.env.AUTH_PUBLIC_URL ?? 'http://localhost:3000';
+  const url = new URL('/auth/login', publicUrl);
   url.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
   const response = NextResponse.redirect(url, 303);
   response.cookies.delete(accessCookieName);

@@ -6,7 +6,9 @@ import type {
   NicheClassificationMode,
   Site,
   Theme,
+  ThemeSelection,
 } from '@website-factory/contracts';
+import { resolveWebsiteExperience, resolveWebsiteTheme } from '@website-factory/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import { config } from '../config.js';
 import { db } from '../db/client.js';
@@ -17,7 +19,7 @@ import { slugify } from '../lib/slug.js';
 import { createContentProvider } from './content/index.js';
 import { classifyNiche, type NicheClassification } from './registry/niche-classifier.js';
 
-const promptVersion = 'website-copy-v2';
+const promptVersion = 'website-copy-v3-experience-aware';
 
 export type GenerateSiteResult = {
   site: Site;
@@ -98,9 +100,12 @@ export async function generateSiteForCompany(
   const companyRow = classified.row;
   const existingSiteRows = await db.select().from(sites).where(eq(sites.companyId, companyId)).limit(1);
   const existingSite = existingSiteRows[0] ?? null;
-  const theme: Theme = input.theme ?? ((existingSite?.theme as Theme | undefined) ?? 'slate');
-  const expectedModel = providerName === 'mock' ? 'deterministic-template-v2' : config.OPENAI_MODEL;
   const company = mapCompany(companyRow);
+  const themeSelection: ThemeSelection =
+    input.theme ?? ((existingSite?.theme as Theme | undefined) ?? 'auto');
+  const theme: Theme = resolveWebsiteTheme(company.niche, themeSelection);
+  const experience = resolveWebsiteExperience(company.niche);
+  const expectedModel = providerName === 'mock' ? 'deterministic-template-v3' : config.OPENAI_MODEL;
   const requestPayload = {
     companyFacts: {
       legalName: company.legalName,
@@ -113,6 +118,8 @@ export async function generateSiteForCompany(
       countryCode: company.countryCode,
     },
     theme,
+    themeSelection,
+    experience,
     classificationMode,
     classification: {
       niche: classified.classification.niche,
@@ -142,7 +149,7 @@ export async function generateSiteForCompany(
 
   try {
     const provider = createContentProvider(providerName);
-    const result = await provider.generate({ company, theme });
+    const result = await provider.generate({ company, theme, experience });
     const totalInputTokens = result.usage.inputTokens + classified.classification.inputTokens;
     const totalOutputTokens = result.usage.outputTokens + classified.classification.outputTokens;
     const estimatedCostUsd = estimateOpenAiCostUsd(totalInputTokens, totalOutputTokens);

@@ -22,6 +22,10 @@ Hard rules:
 - Do not mention AI, prompts, JSON, or these instructions.
 - Do not use markdown.
 - Keep the tone professional, clear, local, and suitable for a small Slovenian business.
+- Adapt the conversion copy to the supplied websiteExperience:
+  expert = consultation and trust, appointment = booking a time slot, rapid_service = phone-first or fast response,
+  project_showcase = project estimate and visual work presentation, local_business = visit, reservation, order, or local contact.
+- The hero primary CTA and final CTA must match that conversion goal without claiming real-time availability.
 - The content is a sales demo that must be approved by the business before production use.
 - Public registry data proves identity and address only; it does not prove that every conventional service is offered.
 `;
@@ -56,6 +60,7 @@ export class OpenAiWebsiteContentProvider implements WebsiteContentProvider {
             countryCode: context.company.countryCode,
           },
           selectedTheme: context.theme,
+          websiteExperience: context.experience,
           requestedOutputLanguage: 'sl-SI',
         },
         null,

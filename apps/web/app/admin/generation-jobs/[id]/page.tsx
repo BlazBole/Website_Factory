@@ -9,7 +9,7 @@ import {
   demoItemStatusLabels,
   demoJobStatusLabels,
   providerLabels,
-  themeLabels,
+  themeSelectionLabels,
 } from '@/lib/labels';
 import { cancelDemoGenerationJobAction } from '../../actions';
 
@@ -86,7 +86,7 @@ export default async function GenerationJobDetailPage({ params }: { params: Para
           <div><span>Preostalo</span><strong>{formatNumber(Math.max(0, job.requestedCount - job.processedCount))}</strong></div>
           <div><span>Ponudnik</span><strong>{providerLabels[job.provider]}</strong></div>
           <div><span>Klasifikacija</span><strong>{classificationModeLabels[job.classificationMode]}</strong></div>
-          <div><span>Tema</span><strong>{themeLabels[job.theme]}</strong></div>
+          <div><span>Tema</span><strong>{themeSelectionLabels[job.theme]}</strong></div>
           <div><span>Regeneracija</span><strong>{job.regenerateExisting ? 'Da' : 'Ne'}</strong></div>
         </div>
         {job.errorMessage ? <div className="alert alert-danger">{job.errorMessage}</div> : null}

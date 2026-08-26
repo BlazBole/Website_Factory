@@ -1,3 +1,5 @@
+import { demoSiteCss, demoSiteJavaScript } from '../demo-site-assets';
+
 export type ThemePalette = {
   background: string;
   surface: string;
@@ -12,352 +14,159 @@ export type ThemePalette = {
 
 export const themePalettes: Record<'slate' | 'warm' | 'emerald', ThemePalette> = {
   slate: {
-    background: '#f7f9fc',
+    background: '#f5f7fb',
     surface: '#ffffff',
-    text: '#152033',
-    muted: '#647087',
-    accent: '#2156d9',
-    accentDark: '#143d9f',
-    accentSoft: '#edf3ff',
-    border: '#dfe6ef',
-    dark: '#111a2c',
+    text: '#111827',
+    muted: '#6b768a',
+    accent: '#315ee7',
+    accentDark: '#17389b',
+    accentSoft: '#eaf0ff',
+    border: '#dce3ef',
+    dark: '#0d1424',
   },
   warm: {
-    background: '#fbf8f4',
-    surface: '#ffffff',
-    text: '#33251f',
-    muted: '#76675f',
-    accent: '#9b5237',
-    accentDark: '#703520',
-    accentSoft: '#f5e9e2',
-    border: '#eadfd7',
-    dark: '#2f211d',
+    background: '#f8f3eb',
+    surface: '#fffdf9',
+    text: '#241d19',
+    muted: '#746a63',
+    accent: '#b25f42',
+    accentDark: '#743923',
+    accentSoft: '#f1e2d5',
+    border: '#e6d9cd',
+    dark: '#211a17',
   },
   emerald: {
-    background: '#f4f9f7',
-    surface: '#ffffff',
-    text: '#142b25',
-    muted: '#5c746d',
-    accent: '#13795b',
-    accentDark: '#0a5740',
-    accentSoft: '#e3f4ed',
-    border: '#d7e8e2',
-    dark: '#102721',
+    background: '#f1f7f4',
+    surface: '#fbfefd',
+    text: '#102820',
+    muted: '#5d756d',
+    accent: '#18795d',
+    accentDark: '#0b4f3b',
+    accentSoft: '#dcefe7',
+    border: '#d1e5dd',
+    dark: '#0d261f',
   },
 };
 
 export function renderThemeStyleCss(input: {
   themeName: string;
   themeSlug: string;
-  baseCss: string;
 }): string {
   const header = `/*
 Theme Name: ${input.themeName}
 Author: Website Factory
-Description: Generated classic WordPress theme with editable Website Factory content and Forminator integration.
-Version: 1.0.0
+Description: Premium conversion-focused classic WordPress theme generated from an approved Website Factory demo.
+Version: 2.0.0
 Requires at least: 6.6
 Requires PHP: 8.2
 License: GNU General Public License v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: ${input.themeSlug}
-Tags: custom-logo, one-column, accessibility-ready
+Tags: custom-logo, one-column, accessibility-ready, responsive-layout
 */`;
 
   const wordpressCss = `
 
 /* WordPress integration -------------------------------------------------- */
 html { scroll-padding-top: 24px; }
-body.admin-bar { --wf-admin-bar-offset: 32px; }
+body { margin: 0; background: #f5f7fb; }
+body.admin-bar .wf-mobile-call { bottom: 30px; }
 .screen-reader-text {
   position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 .screen-reader-text:focus {
-  position: fixed !important;
-  z-index: 100000;
-  top: 12px;
-  left: 12px;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 12px 16px;
-  clip: auto;
-  color: #fff;
-  background: #111a2c;
-  border-radius: 8px;
+  position: fixed !important; z-index: 100000; top: 12px; left: 12px;
+  width: auto; height: auto; margin: 0; padding: 12px 16px; clip: auto;
+  color: #fff; background: #111827; border-radius: 10px;
 }
-.demo-logo { min-width: 180px; }
-.demo-logo .custom-logo-link,
-.wf-logo-fallback {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 11px;
-  color: inherit;
-  font-size: .91rem;
-  font-weight: 790;
-}
-.demo-logo .custom-logo {
-  display: block;
-  width: auto;
-  max-width: 240px;
-  max-height: 54px;
-  object-fit: contain;
-}
-.wf-logo-fallback > span {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  flex: 0 0 auto;
-  color: #fff;
-  background: var(--demo-accent);
-  border-radius: 11px;
-}
-.wf-logo-fallback strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wf-menu-toggle {
-  display: none;
-  width: 44px;
-  height: 44px;
-  padding: 10px;
-  border: 1px solid var(--demo-border);
-  border-radius: 12px;
-  background: var(--demo-surface);
-  cursor: pointer;
-}
-.wf-menu-toggle > span[aria-hidden="true"] {
-  display: block;
-  width: 100%;
-  height: 2px;
-  margin: 5px 0;
-  background: var(--demo-text);
-  transition: transform 160ms ease, opacity 160ms ease;
-}
-.wf-menu-toggle[aria-expanded="true"] > span[aria-hidden="true"]:nth-child(2) { transform: translateY(7px) rotate(45deg); }
-.wf-menu-toggle[aria-expanded="true"] > span[aria-hidden="true"]:nth-child(3) { opacity: 0; }
-.wf-menu-toggle[aria-expanded="true"] > span[aria-hidden="true"]:nth-child(4) { transform: translateY(-7px) rotate(-45deg); }
+.wf-header .custom-logo-link { display: inline-flex; align-items: center; }
+.wf-header .custom-logo { display: block; width: auto; max-width: 230px; max-height: 56px; object-fit: contain; }
+.wf-logo-brand { min-width: 0; }
+.wf-logo-brand .wf-brand-copy { display: none; }
+.wf-site .alignwide { width: min(1180px, calc(100vw - 48px)); max-width: none; margin-inline: 50%; transform: translateX(-50%); }
+.wf-site .alignfull { width: 100vw; max-width: none; margin-inline: 50%; transform: translateX(-50%); }
 
-/* Contact section and Forminator */
-.wf-contact-section {
-  padding: 104px 28px;
-  color: #fff;
-  background:
-    radial-gradient(circle at 7% 100%, color-mix(in srgb, var(--demo-accent) 25%, transparent), transparent 34%),
-    var(--demo-dark);
-}
-.wf-contact-grid {
-  display: grid;
-  max-width: 1200px;
-  grid-template-columns: minmax(0, .9fr) minmax(360px, 1.1fr);
-  align-items: center;
-  gap: clamp(44px, 8vw, 100px);
-  margin: 0 auto;
-}
-.wf-contact-copy h2 {
-  max-width: 620px;
-  margin-bottom: 18px;
-  color: #fff;
-  font-size: clamp(2.35rem, 5vw, 4.8rem);
-  line-height: 1.02;
-  letter-spacing: -.055em;
-}
-.wf-contact-copy > p:not(.demo-eyebrow) {
-  max-width: 600px;
-  color: rgba(255,255,255,.72);
-  font-size: 1.05rem;
-}
-.wf-contact-details {
-  display: grid;
-  gap: 9px;
-  margin-top: 34px;
-}
-.wf-contact-details a {
-  width: fit-content;
-  color: #fff;
-  font-weight: 750;
-  overflow-wrap: anywhere;
-}
-.wf-form-card {
-  padding: clamp(26px, 4vw, 46px);
-  color: var(--demo-text);
-  background: var(--demo-surface);
-  border-radius: 26px;
-  box-shadow: 0 32px 90px rgba(0,0,0,.24);
-}
-.wf-form-fallback h3 {
-  margin-bottom: 12px;
-  font-size: clamp(1.6rem, 3vw, 2.35rem);
-}
-.wf-form-fallback > p { color: var(--demo-muted); }
-.wf-admin-hint {
-  margin-top: 20px;
-  padding: 12px 14px;
-  color: #5c4510 !important;
-  background: #fff6cf;
-  border: 1px solid #eadb93;
-  border-radius: 10px;
-  font-size: .82rem;
-}
-.wf-admin-hint a { text-decoration: underline; }
-.wf-form-card .forminator-ui.forminator-custom-form { margin: 0 !important; }
-.wf-form-card .forminator-ui .forminator-row { margin-bottom: 17px !important; }
-.wf-form-card .forminator-ui .forminator-label {
-  color: var(--demo-text) !important;
-  font-size: 12px !important;
-  font-weight: 800 !important;
+/* Forminator and booking integrations ----------------------------------- */
+.wf-form-card .forminator-ui.forminator-custom-form,
+.wf-booking-provider .forminator-ui.forminator-custom-form { margin: 0 !important; }
+.wf-form-card .forminator-ui .forminator-row,
+.wf-booking-provider .forminator-ui .forminator-row { margin-bottom: 16px !important; }
+.wf-form-card .forminator-ui .forminator-label,
+.wf-booking-provider .forminator-ui .forminator-label {
+  color: var(--wf-ink) !important; font-size: .72rem !important; font-weight: 820 !important;
 }
 .wf-form-card .forminator-ui .forminator-input,
 .wf-form-card .forminator-ui .forminator-textarea,
-.wf-form-card .forminator-ui .forminator-select2 + .forminator-select .selection .select2-selection--single[role="combobox"] {
-  min-height: 48px !important;
-  padding: 12px 14px !important;
-  color: var(--demo-text) !important;
-  background: color-mix(in srgb, var(--demo-bg) 70%, #fff) !important;
-  border: 1px solid var(--demo-border) !important;
-  border-radius: 11px !important;
+.wf-booking-provider .forminator-ui .forminator-input,
+.wf-booking-provider .forminator-ui .forminator-textarea,
+.wf-form-card .forminator-ui .select2-selection,
+.wf-booking-provider .forminator-ui .select2-selection {
+  min-height: 50px !important; padding: 13px 14px !important;
+  color: var(--wf-ink) !important; background: var(--wf-paper) !important;
+  border: 1px solid var(--wf-line) !important; border-radius: 13px !important;
 }
-.wf-form-card .forminator-ui .forminator-textarea { min-height: 130px !important; }
+.wf-form-card .forminator-ui .forminator-textarea,
+.wf-booking-provider .forminator-ui .forminator-textarea { min-height: 132px !important; }
 .wf-form-card .forminator-ui .forminator-input:focus,
-.wf-form-card .forminator-ui .forminator-textarea:focus {
-  border-color: var(--demo-accent) !important;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--demo-accent) 13%, transparent) !important;
+.wf-form-card .forminator-ui .forminator-textarea:focus,
+.wf-booking-provider .forminator-ui .forminator-input:focus,
+.wf-booking-provider .forminator-ui .forminator-textarea:focus {
+  border-color: var(--wf-accent) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--wf-accent) 13%, transparent) !important;
 }
-.wf-form-card .forminator-ui .forminator-button-submit {
-  min-height: 52px !important;
-  padding: 13px 22px !important;
-  color: #fff !important;
-  background: var(--demo-accent) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  font-size: .88rem !important;
-  font-weight: 800 !important;
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--demo-accent) 26%, transparent) !important;
+.wf-form-card .forminator-ui .forminator-button-submit,
+.wf-booking-provider .forminator-ui .forminator-button-submit {
+  min-height: 52px !important; padding: 13px 22px !important;
+  color: #fff !important; background: var(--wf-accent) !important;
+  border: 0 !important; border-radius: 999px !important;
+  font-size: .82rem !important; font-weight: 820 !important;
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--wf-accent) 28%, transparent) !important;
 }
-.wf-form-card .forminator-ui .forminator-button-submit:hover { background: var(--demo-accent-dark) !important; }
+.wf-form-card .forminator-ui .forminator-button-submit:hover,
+.wf-booking-provider .forminator-ui .forminator-button-submit:hover { background: var(--wf-accent-dark) !important; }
 .wf-form-card .forminator-ui .forminator-error-message,
-.wf-form-card .forminator-ui .forminator-description { font-size: 12px !important; }
+.wf-booking-provider .forminator-ui .forminator-error-message { font-size: .72rem !important; }
+.wf-booking-provider { margin-top: 28px; padding: 26px; color: var(--wf-ink); background: #fff; border-radius: 24px; }
+.wf-booking-provider > p { color: var(--wf-muted); }
+.wf-booking-provider .wf-button { width: fit-content; }
+.wf-form-fallback > p { color: var(--wf-muted); }
+.wf-form-fallback .wf-direct-actions { margin-top: 22px; }
+.wf-admin-hint {
+  margin-top: 20px !important; padding: 13px 15px; color: #5d470d !important;
+  background: #fff4c6; border: 1px solid #e7d58a; border-radius: 12px; font-size: .78rem;
+}
+.wf-admin-hint a { text-decoration: underline; }
 
-/* WordPress content pages */
-.wf-content-page { min-height: 62vh; }
+/* Standard WordPress pages ---------------------------------------------- */
+.wf-content-page { min-height: 64vh; padding: 90px 0 120px; }
 .wf-content-card {
-  max-width: 840px;
-  margin: 0 auto;
-  padding: clamp(28px, 5vw, 58px);
-  background: var(--demo-surface);
-  border: 1px solid var(--demo-border);
-  border-radius: 24px;
-  box-shadow: 0 20px 60px rgba(20,32,52,.06);
+  width: min(calc(100% - 48px), 880px); margin: 0 auto; padding: clamp(28px, 6vw, 64px);
+  background: var(--wf-surface); border: 1px solid var(--wf-line); border-radius: 28px;
+  box-shadow: var(--wf-shadow-soft);
 }
-.wf-content-card h1 { font-size: clamp(2.3rem, 5vw, 4.8rem); }
-.entry-content { color: var(--demo-muted); line-height: 1.75; }
-.entry-content > * { max-width: 100%; }
-.entry-content a { color: var(--demo-accent); text-decoration: underline; }
-.entry-content img { height: auto; max-width: 100%; border-radius: 16px; }
-.wf-comments { max-width: 840px; margin: 40px auto 0; }
-.wf-footer-meta { display: grid; justify-items: end; gap: 6px; }
-.wf-footer-meta a { color: var(--demo-muted); font-size: .8rem; }
+.wf-content-card h1 { margin-bottom: 30px; font-size: clamp(2.5rem, 6vw, 5.4rem); }
+.entry-content { color: var(--wf-muted); line-height: 1.78; }
+.entry-content a { color: var(--wf-accent); text-decoration: underline; }
+.entry-content img { max-width: 100%; height: auto; border-radius: 18px; }
+.entry-content > * + * { margin-top: 1.2em; }
+.wf-comments { width: min(calc(100% - 48px), 880px); margin: 42px auto 0; }
+.wf-empty-state { padding: 28px; color: var(--wf-muted); background: var(--wf-surface); border: 1px solid var(--wf-line); border-radius: 18px; }
 
-@media (max-width: 900px) {
-  .wf-menu-toggle { display: block; margin-left: auto; }
-  .demo-header { position: relative; }
-  .demo-header nav {
-    position: absolute;
-    z-index: 50;
-    top: calc(100% - 4px);
-    right: 18px;
-    left: 18px;
-    display: none;
-    align-items: stretch;
-    flex-direction: column;
-    gap: 4px;
-    padding: 14px;
-    background: var(--demo-surface);
-    border: 1px solid var(--demo-border);
-    border-radius: 16px;
-    box-shadow: 0 22px 60px rgba(20,32,52,.14);
-  }
-  .demo-header nav.is-open { display: flex; }
-  .demo-header nav a,
-  .demo-header nav a:not(.demo-nav-cta) { display: block; padding: 11px 12px; }
-  .demo-nav-cta { text-align: center; }
-  .wf-contact-grid { grid-template-columns: 1fr; }
-}
-@media (max-width: 700px) {
-  body.admin-bar { --wf-admin-bar-offset: 46px; }
-  .wf-contact-section { padding: 76px 18px; }
-  .wf-form-card { padding: 24px 18px; border-radius: 20px; }
-  .wf-footer-meta { justify-items: start; }
-  .demo-footer { align-items: flex-start; flex-direction: column; gap: 16px; }
-  .demo-footer p { text-align: left; }
-  .wf-form-card .forminator-ui .forminator-button-submit { width: 100% !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+@media (max-width: 782px) {
+  body.admin-bar .wf-mobile-call { bottom: 58px; }
+  .wf-booking-provider { padding: 20px 16px; }
+  .wf-form-card .forminator-ui .forminator-button-submit,
+  .wf-booking-provider .forminator-ui .forminator-button-submit { width: 100% !important; }
 }
 `;
 
-  return `${header}\n\n${input.baseCss.trim()}\n${wordpressCss.trim()}\n`;
+  return `${header}\n\n${demoSiteCss.trim()}\n${wordpressCss.trim()}\n`;
 }
 
 export function renderThemeJavaScript(): string {
-  return `(() => {
-  'use strict';
-
-  const menuButton = document.querySelector('.wf-menu-toggle');
-  const navigation = document.querySelector('#wf-primary-navigation');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const closeMenu = () => {
-    if (!menuButton || !navigation) return;
-    menuButton.setAttribute('aria-expanded', 'false');
-    navigation.classList.remove('is-open');
-    const label = menuButton.querySelector('.screen-reader-text');
-    if (label) label.textContent = 'Odpri meni';
-  };
-
-  menuButton?.addEventListener('click', () => {
-    if (!navigation) return;
-    const open = menuButton.getAttribute('aria-expanded') !== 'true';
-    menuButton.setAttribute('aria-expanded', String(open));
-    navigation.classList.toggle('is-open', open);
-    const label = menuButton.querySelector('.screen-reader-text');
-    if (label) label.textContent = open ? 'Zapri meni' : 'Odpri meni';
-  });
-
-  navigation?.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeMenu();
-  });
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 900) closeMenu();
-  }, { passive: true });
-
-  document.querySelectorAll('a[href^="#"]').forEach((link) => {
-    link.addEventListener('click', (event) => {
-      const targetSelector = link.getAttribute('href');
-      if (!targetSelector || targetSelector === '#') return;
-      const target = document.querySelector(targetSelector);
-      if (!target) return;
-      event.preventDefault();
-      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-      history.replaceState(null, '', targetSelector);
-    });
-  });
-})();
-`;
+  return `${demoSiteJavaScript.trim()}\n`;
 }
 
 export function renderThemeJson(variant: 'slate' | 'warm' | 'emerald'): string {
@@ -378,7 +187,7 @@ export function renderThemeJson(variant: 'slate' | 'warm' | 'emerald'): string {
             { slug: 'dark', name: 'Temna', color: palette.dark },
           ],
         },
-        layout: { contentSize: '840px', wideSize: '1200px' },
+        layout: { contentSize: '880px', wideSize: '1220px' },
         spacing: { units: ['px', 'rem', 'em', '%', 'vw', 'vh'] },
         typography: { fluid: true },
       },
@@ -400,96 +209,88 @@ export function renderReadme(input: {
   themeSlug: string;
   companyName: string;
   generatedAt: string;
+  experienceLabel: string;
 }): string {
   return `WEBSITE FACTORY WORDPRESS THEME
 ===================================
 
 Theme: ${input.themeName}
 Company: ${input.companyName}
+Conversion template: ${input.experienceLabel}
 Folder/Text domain: ${input.themeSlug}
 Generated: ${input.generatedAt}
 
 INSTALLATION
 ------------
 1. WordPress > Videz > Teme > Dodaj novo temo > Naloži temo.
-2. Upload the ZIP generated by Website Factory and activate it.
-3. Open Videz > Website Factory for the setup checklist.
-4. Edit text under Videz > Prilagodi > Website Factory – vsebina.
-5. Set a logo under Videz > Prilagodi > Identiteta spletišča.
+2. Naložite ZIP in aktivirajte temo.
+3. Odprite Videz > Website Factory za pregled nastavitev.
+4. Besedila uredite v Videz > Prilagodi > Website Factory – vsebina.
+5. Logotip nastavite v Identiteta spletišča.
 
-FORMINATOR CONTACT FORM
------------------------
-1. Install and activate the latest Forminator plugin from WordPress.org.
-2. Create a contact form with at least name, email, message and privacy consent.
-3. Configure the recipient email, sender/reply-to, success message and spam protection.
-4. Copy the numeric ID from a shortcode such as [forminator_form id="123"].
-5. Open Videz > Prilagodi > Website Factory – vsebina > Kontakt in Forminator.
-6. Enter 123 as the Forminator ID and publish the Customizer changes.
-7. Submit a real test and verify delivery before publishing the site.
+CONTACT FORM / BOOKING
+----------------------
+Tema podpira štiri načine:
+- Forminator kontaktni obrazec,
+- Forminator kot rezervacijski obrazec,
+- zunanji booking URL (npr. Calendly ali drug ponudnik),
+- lasten WordPress shortcode booking vtičnika.
+
+Za Forminator:
+1. Namestite in aktivirajte Forminator iz WordPress.org.
+2. Ustvarite obrazec z imenom, e-pošto, sporočilom in soglasjem.
+3. Nastavite prejemnika, Reply-To, potrditveno sporočilo in spam zaščito.
+4. ID iz [forminator_form id="123"] vnesite v Customizer.
+5. Oddajte pravi test in preverite dostavo prek SMTP.
 
 SEO
 ---
-The theme provides title-tag support, semantic sections, a basic meta description,
-canonical URL, Open Graph metadata and conservative Organization JSON-LD. If Rank Math,
-Yoast SEO or AIOSEO is active, the theme avoids outputting duplicate basic metadata.
+Tema vsebuje title-tag, meta description, canonical, Open Graph in Organization JSON-LD.
+Ko zazna Rank Math, Yoast ali AIOSEO, ne izpisuje podvojenih fallback meta oznak.
 
-CONTENT UPDATES
----------------
-Generated values are defaults stored inside inc/site-config.php. WordPress Customizer
-changes are saved as theme mods and override these defaults. If you upload a newer ZIP
-with the same theme folder, client edits remain in the WordPress database.
-
-SECURITY / GO-LIVE CHECKLIST
-----------------------------
-- Keep WordPress, Forminator and all other plugins updated.
-- Use PHP 8.3+ where available, HTTPS, strong administrator passwords, MFA and regular off-site backups.
-- Configure SMTP and test Forminator notifications.
-- Enable Turnstile, hCaptcha or reCAPTCHA and add a privacy-consent field.
-- Set the WordPress Privacy Policy page.
-- Delete unused themes/plugins and do not edit this generated theme in the browser editor.
-- Review every generated claim, service and contact detail before publishing.
+SECURITY / GO-LIVE
+------------------
+- Preverite vse AI-generirane trditve in kontaktne podatke.
+- Uporabite HTTPS, MFA, redne varnostne kopije in posodobitve.
+- Za obrazce nastavite SMTP, soglasje in Turnstile/hCaptcha/reCAPTCHA.
+- Uredite politiko zasebnosti in čas hrambe oddaj.
+- Odstranite neuporabljene teme in vtičnike.
 `;
 }
 
 export function renderForminatorInstructions(): string {
-  return `FORMINATOR SETUP
-================
+  return `FORMINATOR / BOOKING SETUP
+==========================
 
-This theme is Forminator-ready but does not bundle or auto-install the plugin.
-That separation keeps plugin updates and form submission security under WordPress control.
+Tema vtičnika ne vključuje v ZIP. Namestite ga ločeno, da se lahko varno posodablja.
 
-Recommended form fields:
-- Name (required)
-- Email (required)
-- Phone (optional)
-- Message (required)
-- Privacy consent checkbox (required)
-- Cloudflare Turnstile, hCaptcha or reCAPTCHA
+CONTACT FORM
+1. Ustvarite Forminator obrazec: ime, e-pošta, telefon, sporočilo, soglasje.
+2. Nastavite admin notification, Reply-To in potrditveno sporočilo.
+3. Kopirajte številčni ID iz [forminator_form id="123"].
+4. Vnesite ga v Videz > Prilagodi > Kontakt in obrazci.
 
-After creating the form, copy the numeric ID from the generated shortcode:
-[forminator_form id="123"]
+BOOKING
+Za niše z rezervacijami lahko izberete:
+- Forminator: uporabite ločen booking Forminator ID,
+- External URL: vnesite HTTPS povezavo do booking sistema,
+- Shortcode: vnesite shortcode zaupanja vrednega booking vtičnika.
 
-Then set 123 in:
-Videz > Prilagodi > Website Factory – vsebina > Kontakt in Forminator
-
-Also configure:
-- Admin notification recipient
-- Reply-To using the visitor email field
-- Submission confirmation message
-- SMTP and deliverability
-- Data retention and privacy settings
-- A real end-to-end test from the public page
+Pred objavo vedno oddajte resničen test, preverite SMTP in omogočite spam zaščito.
 `;
 }
 
 export function renderChangelog(): string {
   return `# Changelog
 
+## 2.0.0
+- Added automatic niche-to-conversion-template selection.
+- Added five premium experiences: expert, appointment, rapid service, project showcase and local business.
+- Added Forminator contact and booking integration plus external URL/shortcode booking modes.
+- Matched the public demo, static export and WordPress export visual system.
+- Added responsive navigation, reveal animations and accessibility safeguards.
+
 ## 1.0.0
-- Generated from the approved Website Factory demo content.
-- Added editable Customizer content for all main sections.
-- Added Forminator-ready contact section and setup guidance.
-- Added basic SEO fallback and Organization structured data.
-- Added responsive navigation, custom logo support and accessibility helpers.
+- Initial Website Factory classic theme export.
 `;
 }

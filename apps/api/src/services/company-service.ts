@@ -4,7 +4,9 @@ import {
   nicheClassificationModeValues,
   nicheValues,
   siteStatusValues,
+  themeSelectionValues,
   themeValues,
+  websiteExperienceValues,
   type BulkCompanyStatusInput,
   type Company,
   type CompanyListItem,
@@ -230,6 +232,8 @@ export function getMetadata(): Metadata {
   return {
     niches: [...nicheValues],
     themes: [...themeValues],
+    themeSelections: [...themeSelectionValues],
+    websiteExperiences: [...websiteExperienceValues],
     companyStatuses: [...companyStatusValues],
     siteStatuses: [...siteStatusValues],
     providers: config.OPENAI_API_KEY ? [...contentProviderValues] : ['mock'],

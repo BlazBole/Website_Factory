@@ -8,6 +8,8 @@ import type {
   OpsiSyncStatus,
   SiteStatus,
   Theme,
+  ThemeSelection,
+  WebsiteExperience,
 } from '@website-factory/contracts';
 
 export const nicheLabels: Record<Niche, string> = {
@@ -32,9 +34,22 @@ export const nicheLabels: Record<Niche, string> = {
 };
 
 export const themeLabels: Record<Theme, string> = {
-  slate: 'Poslovna / modra',
-  warm: 'Topla / elegantna',
-  emerald: 'Zelena / tehnična',
+  slate: 'Executive / kobaltna',
+  warm: 'Atelier / topla editorialna',
+  emerald: 'Serene / naravna smaragdna',
+};
+
+export const themeSelectionLabels: Record<ThemeSelection, string> = {
+  auto: 'Samodejno glede na nišo',
+  ...themeLabels,
+};
+
+export const websiteExperienceLabels: Record<WebsiteExperience, string> = {
+  expert: 'Strokovni lead in uvodni posvet',
+  appointment: 'Rezervacija termina',
+  rapid_service: 'Klic in hiter odziv',
+  project_showcase: 'Predstavitev izvedb in ocena projekta',
+  local_business: 'Lokalni obisk, rezervacija ali naročilo',
 };
 
 export const companyStatusLabels: Record<CompanyStatus, string> = {

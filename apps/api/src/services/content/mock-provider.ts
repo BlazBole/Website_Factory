@@ -5,6 +5,53 @@ import type {
   WebsiteContentProvider,
 } from './types.js';
 
+
+type ExperienceCopy = {
+  primaryCta: string;
+  serviceEyebrow: string;
+  ctaHeadline: string;
+  ctaText: string;
+  ctaLabel: string;
+};
+
+const experienceCopy: Record<ContentGenerationContext['experience'], ExperienceCopy> = {
+  expert: {
+    primaryCta: 'Dogovorite uvodni posvet',
+    serviceEyebrow: 'Strokovna podpora',
+    ctaHeadline: 'Začnimo z jasnim uvodnim pogovorom',
+    ctaText: 'Opišite izhodišče in cilj. Podjetje vam lahko nato potrdi primeren način sodelovanja in naslednje korake.',
+    ctaLabel: 'Pošljite povpraševanje',
+  },
+  appointment: {
+    primaryCta: 'Rezervirajte termin',
+    serviceEyebrow: 'Storitve po dogovoru',
+    ctaHeadline: 'Izberite termin, ki vam ustreza',
+    ctaText: 'Pošljite želeni termin in osnovne informacije. Dejanska razpoložljivost se potrdi neposredno pri izvajalcu.',
+    ctaLabel: 'Rezervirajte termin',
+  },
+  rapid_service: {
+    primaryCta: 'Pokličite za hiter odziv',
+    serviceEyebrow: 'Hitra pomoč in izvedba',
+    ctaHeadline: 'Potrebujete odziv ali oceno situacije?',
+    ctaText: 'Opišite lokacijo in težavo oziroma pokličite. Izvajalec potrdi razpoložljivost, obseg in možen termin izvedbe.',
+    ctaLabel: 'Pošljite podatke',
+  },
+  project_showcase: {
+    primaryCta: 'Zahtevajte oceno projekta',
+    serviceEyebrow: 'Izvedba po meri',
+    ctaHeadline: 'Predstavite svoj projekt',
+    ctaText: 'Pošljite osnovne mere, fotografije ali opis želenega rezultata. Podjetje lahko nato pripravi naslednji korak.',
+    ctaLabel: 'Pošljite povpraševanje',
+  },
+  local_business: {
+    primaryCta: 'Preverite ponudbo ali termin',
+    serviceEyebrow: 'Ponudba za obiskovalce',
+    ctaHeadline: 'Preverite razpoložljivost in podrobnosti',
+    ctaText: 'Za rezervacijo, naročilo ali dodatne informacije stopite v stik neposredno s podjetjem.',
+    ctaLabel: 'Vzpostavite stik',
+  },
+};
+
 type NichePreset = {
   eyebrow: string;
   headline: string;
@@ -181,6 +228,7 @@ const faq: WebsiteContent['faq'] = [
 export class MockWebsiteContentProvider implements WebsiteContentProvider {
   async generate(context: ContentGenerationContext): Promise<ContentGenerationResult> {
     const preset = presets[context.company.niche];
+    const experience = experienceCopy[context.experience];
     const name = companyName(context);
     const location = locationSuffix(context);
 
@@ -189,7 +237,7 @@ export class MockWebsiteContentProvider implements WebsiteContentProvider {
         eyebrow: preset.eyebrow,
         headline: preset.headline,
         subheadline: `${name}${location} predstavlja ${preset.serviceIntro}. Za točen obseg ponudbe in pogoje pošljite povpraševanje.`,
-        primaryCtaLabel: 'Pošljite povpraševanje',
+        primaryCtaLabel: experience.primaryCta,
       },
       services: services(preset),
       benefits,
@@ -202,9 +250,9 @@ export class MockWebsiteContentProvider implements WebsiteContentProvider {
       },
       faq,
       cta: {
-        headline: 'Opišite, kaj potrebujete',
-        text: 'Pošljite kratko povpraševanje z osnovnimi informacijami, da vam podjetje lahko potrdi možnosti in naslednje korake.',
-        label: 'Vzpostavite stik',
+        headline: experience.ctaHeadline,
+        text: experience.ctaText,
+        label: experience.ctaLabel,
       },
       seo: {
         title: truncate(`${name} | ${preset.eyebrow}`, 70),
@@ -217,7 +265,7 @@ export class MockWebsiteContentProvider implements WebsiteContentProvider {
 
     return {
       provider: 'mock',
-      model: 'deterministic-template-v2',
+      model: 'deterministic-template-v3',
       content,
       usage: { inputTokens: 0, outputTokens: 0 },
     };
