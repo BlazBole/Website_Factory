@@ -14,6 +14,7 @@ import { ZodError } from 'zod';
 import { config } from './config.js';
 import { closeDatabase } from './db/client.js';
 import { AuthError } from './auth/errors.js';
+import { auditHttpRequest } from './auth/audit.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
@@ -52,6 +53,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
     return payload;
   });
+
+  app.addHook('onResponse', auditHttpRequest);
 
   await app.register(swagger, {
     openapi: {

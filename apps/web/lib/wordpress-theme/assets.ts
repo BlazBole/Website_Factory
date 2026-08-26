@@ -56,7 +56,7 @@ export function renderThemeStyleCss(input: {
 Theme Name: ${input.themeName}
 Author: Website Factory
 Description: Premium conversion-focused classic WordPress theme generated from an approved Website Factory demo.
-Version: 2.0.0
+Version: 3.0.0
 Requires at least: 6.6
 Requires PHP: 8.2
 License: GNU General Public License v2 or later
@@ -154,7 +154,13 @@ body.admin-bar .wf-mobile-call { bottom: 30px; }
 .wf-comments { width: min(calc(100% - 48px), 880px); margin: 42px auto 0; }
 .wf-empty-state { padding: 28px; color: var(--wf-muted); background: var(--wf-surface); border: 1px solid var(--wf-line); border-radius: 18px; }
 
+@media (max-width: 860px) {
+  body.admin-bar .wf-header { top: 42px; }
+  body.admin-bar .wf-nav { top: 32px; height: calc(100dvh - 32px); }
+}
 @media (max-width: 782px) {
+  body.admin-bar .wf-header { top: 56px; }
+  body.admin-bar .wf-nav { top: 46px; height: calc(100dvh - 46px); }
   body.admin-bar .wf-mobile-call { bottom: 58px; }
   .wf-booking-provider { padding: 20px 16px; }
   .wf-form-card .forminator-ui .forminator-button-submit,
@@ -282,6 +288,12 @@ Pred objavo vedno oddajte resničen test, preverite SMTP in omogočite spam zaš
 
 export function renderChangelog(): string {
   return `# Changelog
+
+## 3.0.0
+- Rebuilt the mobile navigation as an opaque, full-height, keyboard-accessible menu.
+- Added balanced service mosaics for one to six cards with no awkward orphan row.
+- Added premium card lighting, subtle pointer tilt, richer hover states and floating micro-animations.
+- Improved header depth, responsive spacing and reduced-motion behavior.
 
 ## 2.0.0
 - Added automatic niche-to-conversion-template selection.

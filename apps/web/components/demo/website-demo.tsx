@@ -38,21 +38,37 @@ function contactData(data: PublicSite): ContactData {
 
 function Header({ data, contact }: { data: PublicSite; contact: ContactData }) {
   const presentation = getExperiencePresentation(data.company.niche);
+  const contactLabel = data.company.niche === 'hairdresser' || data.company.niche === 'health'
+    ? 'Rezervacija'
+    : 'Hiter stik';
+
   return (
-    <header className="wf-header" data-reveal>
+    <header className="wf-header" data-reveal data-header>
       <a className="wf-brand" href="#vrh" aria-label={`${contact.name} – začetek`}>
         <span className="wf-brand-mark" aria-hidden="true">{contact.name.slice(0, 1).toUpperCase()}</span>
         <span className="wf-brand-copy"><strong>{contact.name}</strong><small>{presentation.heroKicker}</small></span>
       </a>
-      <button className="wf-menu-toggle" type="button" aria-expanded="false" aria-controls="wf-primary-nav" data-menu-toggle>
-        <span>Meni</span><DemoIcon name="menu" />
+      <button
+        className="wf-menu-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="wf-primary-nav"
+        aria-label="Odpri glavni meni"
+        data-menu-toggle
+      >
+        <span className="wf-menu-label">Meni</span>
+        <span className="wf-menu-icon" aria-hidden="true"><i /><i /><i /></span>
       </button>
       <nav className="wf-nav" id="wf-primary-nav" aria-label="Glavna navigacija" data-menu>
-        {presentation.navigation.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
-        <a className="wf-nav-cta" href={contact.primaryHref}>
-          {data.company.niche === 'hairdresser' || data.company.niche === 'health' ? 'Rezervacija' : 'Hiter stik'}
-          <DemoIcon name="arrow" />
-        </a>
+        <div className="wf-nav-mobile-brand" aria-hidden="true">
+          <span className="wf-brand-mark">{contact.name.slice(0, 1).toUpperCase()}</span>
+          <span><strong>{contact.name}</strong><small>{presentation.heroKicker}</small></span>
+        </div>
+        <div className="wf-nav-links">
+          {presentation.navigation.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+          <a className="wf-nav-cta" href={contact.primaryHref}>{contactLabel}<DemoIcon name="arrow" /></a>
+        </div>
+        <p className="wf-nav-mobile-note">Vse bistvene informacije in najhitrejša pot do naslednjega koraka.</p>
       </nav>
     </header>
   );
@@ -156,7 +172,7 @@ function Hero({ data, contact }: { data: PublicSite; contact: ContactData }) {
           <p className="wf-hero-lead" data-reveal style={{ '--wf-delay': '140ms' } as CSSProperties}>{content.hero.subheadline}</p>
           <div className="wf-actions" data-reveal style={{ '--wf-delay': '210ms' } as CSSProperties}>
             <a className="wf-button wf-button-primary" href={primaryHref}>{presentation.primaryLabel}<DemoIcon name="arrow" /></a>
-            <a className="wf-text-link" href="#storitve">{presentation.secondaryLabel}<span aria-hidden="true">↓</span></a>
+            <a className="wf-text-link" href={presentation.navigation[0]?.href ?? '#storitve'}>{presentation.secondaryLabel}<span aria-hidden="true">↓</span></a>
           </div>
           <ul className="wf-trust-list" data-reveal style={{ '--wf-delay': '280ms' } as CSSProperties}>
             {content.benefits.slice(0, 3).map((benefit) => <li key={benefit.title}><DemoIcon name="check" />{benefit.title}</li>)}
@@ -166,7 +182,7 @@ function Hero({ data, contact }: { data: PublicSite; contact: ContactData }) {
           <HeroVisual experience={presentation.key} data={data} contact={contact} />
         </div>
       </div>
-      <a className="wf-scroll-cue" href="#storitve" aria-label="Pomakni se do storitev"><span /></a>
+      <a className="wf-scroll-cue" href={presentation.navigation[0]?.href ?? '#storitve'} aria-label="Pomakni se do ponudbe"><span /></a>
     </section>
   );
 }
@@ -175,6 +191,9 @@ function Services({ data }: { data: PublicSite }) {
   const content = data.site.content!;
   const presentation = getExperiencePresentation(data.company.niche);
   const sectionId = presentation.key === 'local_business' ? 'ponudba' : 'storitve';
+  const services = content.services.slice(0, 6);
+  const featuredIndex = services.length >= 3 ? 2 : 0;
+
   return (
     <section className="wf-section wf-services" id={sectionId}>
       <div className="wf-container">
@@ -182,9 +201,15 @@ function Services({ data }: { data: PublicSite }) {
           <div><p className="wf-eyebrow">{presentation.servicesEyebrow}</p><h2>{presentation.servicesTitle}</h2></div>
           <p>{presentation.servicesText}</p>
         </div>
-        <div className="wf-services-grid">
-          {content.services.map((service, index) => (
-            <article className={`wf-service-card${index === 2 ? ' is-featured' : ''}`} key={service.title} data-reveal style={{ '--wf-delay': `${(index % 3) * 70}ms` } as CSSProperties}>
+        <div className="wf-services-grid" data-count={services.length}>
+          {services.map((service, index) => (
+            <article
+              className={`wf-service-card${index === featuredIndex ? ' is-featured' : ''}`}
+              key={service.title}
+              data-reveal
+              data-service-card
+              style={{ '--wf-delay': `${(index % 3) * 70}ms` } as CSSProperties}
+            >
               <span className="wf-service-no">{String(index + 1).padStart(2, '0')}</span>
               <span className="wf-service-icon"><DemoIcon name={serviceIcons[index % serviceIcons.length] ?? 'spark'} /></span>
               <h3>{service.title}</h3><p>{service.description}</p>

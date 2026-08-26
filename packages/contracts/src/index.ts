@@ -640,6 +640,72 @@ export const adminSessionSchema = z.object({
 
 export const adminSessionListSchema = z.array(adminSessionSchema);
 
+export const auditCategoryValues = ['SECURITY', 'APPLICATION', 'ADMIN_ACCESS', 'SYSTEM'] as const;
+export const auditSeverityValues = ['INFO', 'WARN', 'ERROR', 'CRITICAL'] as const;
+export const auditOutcomeValues = ['SUCCESS', 'DENIED', 'FAILED'] as const;
+export const auditSourceValues = ['SEMANTIC', 'HTTP'] as const;
+
+export const auditCategorySchema = z.enum(auditCategoryValues);
+export const auditSeveritySchema = z.enum(auditSeverityValues);
+export const auditOutcomeSchema = z.enum(auditOutcomeValues);
+export const auditSourceSchema = z.enum(auditSourceValues);
+
+export const adminAuditActorSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  fullName: z.string(),
+});
+
+export const adminAuditEventSchema = z.object({
+  id: z.string().uuid(),
+  eventType: z.string(),
+  category: auditCategorySchema,
+  severity: auditSeveritySchema,
+  outcome: auditOutcomeSchema,
+  source: auditSourceSchema,
+  actor: adminAuditActorSchema.nullable(),
+  target: adminAuditActorSchema.nullable(),
+  sessionId: z.string().uuid().nullable(),
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  httpMethod: z.string().nullable(),
+  routePattern: z.string().nullable(),
+  requestPath: z.string().nullable(),
+  statusCode: z.number().int().min(100).max(599).nullable(),
+  durationMs: z.number().int().nonnegative().nullable(),
+  requestId: z.string().nullable(),
+  resourceType: z.string().nullable(),
+  resourceId: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+  createdAt: isoDateString,
+});
+
+export const adminAuditSummarySchema = z.object({
+  total: z.number().int().nonnegative(),
+  successes: z.number().int().nonnegative(),
+  denied: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  securityEvents: z.number().int().nonnegative(),
+  httpRequests: z.number().int().nonnegative(),
+  uniqueActors: z.number().int().nonnegative(),
+});
+
+export const paginatedAdminAuditSchema = z.object({
+  items: z.array(adminAuditEventSchema),
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+  summary: adminAuditSummarySchema,
+});
+
+export const adminAuditOptionsSchema = z.object({
+  users: z.array(adminAuditActorSchema),
+  eventTypes: z.array(z.string()),
+  endpoints: z.array(z.string()),
+  methods: z.array(z.string()),
+});
+
 export const changeAdminPasswordInputSchema = z
   .object({
     currentPassword: z.string().min(1).max(128),
@@ -697,3 +763,11 @@ export type AdminInvitationPreview = z.infer<typeof adminInvitationPreviewSchema
 export type InviteAdminInput = z.infer<typeof inviteAdminInputSchema>;
 export type AdminInvitationResult = z.infer<typeof adminInvitationResultSchema>;
 export type AdminSession = z.infer<typeof adminSessionSchema>;
+export type AuditCategory = z.infer<typeof auditCategorySchema>;
+export type AuditSeverity = z.infer<typeof auditSeveritySchema>;
+export type AuditOutcome = z.infer<typeof auditOutcomeSchema>;
+export type AuditSource = z.infer<typeof auditSourceSchema>;
+export type AdminAuditEvent = z.infer<typeof adminAuditEventSchema>;
+export type AdminAuditSummary = z.infer<typeof adminAuditSummarySchema>;
+export type PaginatedAdminAudit = z.infer<typeof paginatedAdminAuditSchema>;
+export type AdminAuditOptions = z.infer<typeof adminAuditOptionsSchema>;

@@ -3,9 +3,11 @@ import 'server-only';
 import {
   adminInvitationPreviewSchema,
   adminInvitationResultSchema,
+  adminAuditOptionsSchema,
   adminSessionListSchema,
   adminUserListSchema,
   adminUserSchema,
+  paginatedAdminAuditSchema,
   authLoginResponseSchema,
   authMeSchema,
   authMessageSchema,
@@ -28,8 +30,12 @@ import {
   siteSchema,
   type AdminInvitationPreview,
   type AdminInvitationResult,
+  type AdminAuditOptions,
   type AdminSession,
   type AdminUser,
+  type AuditCategory,
+  type AuditOutcome,
+  type AuditSource,
   type AuthLoginResponse,
   type AuthTokenPair,
   type BulkCompanyStatusInput,
@@ -44,6 +50,7 @@ import {
   type Niche,
   type OpsiImportOverview,
   type OpsiSyncJob,
+  type PaginatedAdminAudit,
   type PaginatedCompanies,
   type PublicSite,
   type Site,
@@ -185,6 +192,48 @@ export async function logoutCurrentSessionRequest(refreshToken?: string): Promis
   });
 }
 
+
+export type AdminAuditFilters = {
+  page?: number;
+  limit?: number;
+  fromDate?: string;
+  toDate?: string;
+  actorUserId?: string;
+  category?: AuditCategory;
+  outcome?: AuditOutcome;
+  source?: AuditSource;
+  eventType?: string;
+  endpoint?: string;
+  method?: string;
+  statusCode?: number;
+  search?: string;
+};
+
+export async function getAdminAuditData(query: AdminAuditFilters): Promise<PaginatedAdminAudit> {
+  const params = new URLSearchParams();
+  if (query.page) params.set('page', String(query.page));
+  if (query.limit) params.set('limit', String(query.limit));
+  if (query.fromDate) params.set('fromDate', query.fromDate);
+  if (query.toDate) params.set('toDate', query.toDate);
+  if (query.actorUserId) params.set('actorUserId', query.actorUserId);
+  if (query.category) params.set('category', query.category);
+  if (query.outcome) params.set('outcome', query.outcome);
+  if (query.source) params.set('source', query.source);
+  if (query.eventType) params.set('eventType', query.eventType);
+  if (query.endpoint) params.set('endpoint', query.endpoint);
+  if (query.method) params.set('method', query.method);
+  if (query.statusCode) params.set('statusCode', String(query.statusCode));
+  if (query.search) params.set('search', query.search);
+  const suffix = params.toString();
+  return authenticatedRequest(
+    `/api/v1/admin/audit${suffix ? `?${suffix}` : ''}`,
+    paginatedAdminAuditSchema,
+  );
+}
+
+export async function getAdminAuditOptionsData(): Promise<AdminAuditOptions> {
+  return authenticatedRequest('/api/v1/admin/audit/options', adminAuditOptionsSchema);
+}
 
 export async function getAdminUsersData(): Promise<AdminUser[]> {
   return authenticatedRequest('/api/v1/admin/users', adminUserListSchema);

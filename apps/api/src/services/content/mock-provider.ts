@@ -56,7 +56,7 @@ type NichePreset = {
   eyebrow: string;
   headline: string;
   serviceIntro: string;
-  services: [string, string, string, string];
+  services: [string, string, string, string, string, string];
 };
 
 const presets: Record<Niche, NichePreset> = {
@@ -64,109 +64,109 @@ const presets: Record<Niche, NichePreset> = {
     eyebrow: 'Računovodske storitve',
     headline: 'Računovodstvo za boljši pregled nad poslovanjem',
     serviceIntro: 'računovodsko podporo za podjetnike in organizacije',
-    services: ['Vodenje poslovnih knjig', 'Obračun plač', 'Davčne evidence', 'Letna poročila'],
+    services: ['Vodenje poslovnih knjig', 'Obračun plač', 'Davčne evidence', 'Letna poročila', 'Priprava pregledov in poročil', 'Podpora pri poslovnih vprašanjih'],
   },
   electrician: {
     eyebrow: 'Elektro storitve',
     headline: 'Pregledne elektro rešitve za dom in poslovni prostor',
     serviceIntro: 'elektroinštalacijske in povezane storitve po dogovoru',
-    services: ['Elektroinštalacije', 'Razsvetljava', 'Stikala in vtičnice', 'Pregled napeljave'],
+    services: ['Elektroinštalacije', 'Razsvetljava', 'Stikala in vtičnice', 'Pregled napeljave', 'Pametne inštalacije', 'Vzdrževanje in manjša popravila'],
   },
   hairdresser: {
     eyebrow: 'Frizerske in lepotne storitve',
     headline: 'Nega in oblikovanje po vaših željah',
     serviceIntro: 'frizerske oziroma lepotne storitve z osebnim dogovorom',
-    services: ['Striženje', 'Barvanje', 'Oblikovanje', 'Nega las in videza'],
+    services: ['Striženje', 'Barvanje', 'Oblikovanje', 'Nega las in videza', 'Svetovanje glede nege', 'Priprava na posebne priložnosti'],
   },
   car_service: {
     eyebrow: 'Avtoservisne storitve',
     headline: 'Skrb za zanesljivo in urejeno vozilo',
     serviceIntro: 'servisne in vzdrževalne storitve za vozila',
-    services: ['Redni servis', 'Diagnostika', 'Menjava obrabnih delov', 'Priprava vozila'],
+    services: ['Redni servis', 'Diagnostika', 'Menjava obrabnih delov', 'Priprava vozila', 'Menjava pnevmatik', 'Pregled pred daljšo potjo'],
   },
   construction: {
     eyebrow: 'Gradbene storitve',
     headline: 'Dogovorjena izvedba za vaš gradbeni projekt',
     serviceIntro: 'gradbena, obnovitvena in zaključna dela po dogovoru',
-    services: ['Gradbena dela', 'Obnove prostorov', 'Zaključna dela', 'Ogled in ocena projekta'],
+    services: ['Gradbena dela', 'Obnove prostorov', 'Zaključna dela', 'Ogled in ocena projekta', 'Sanacije in popravila', 'Svetovanje pred izvedbo'],
   },
   plumbing: {
     eyebrow: 'Vodovodne in strojne inštalacije',
     headline: 'Praktične rešitve za napeljave in ogrevanje',
     serviceIntro: 'vodovodne, ogrevalne in strojno-inštalacijske storitve',
-    services: ['Vodovodne inštalacije', 'Ogrevalni sistemi', 'Sanitarna oprema', 'Pregled in vzdrževanje'],
+    services: ['Vodovodne inštalacije', 'Ogrevalni sistemi', 'Sanitarna oprema', 'Pregled in vzdrževanje', 'Odprava puščanj', 'Manjša popravila in servis'],
   },
   cleaning: {
     eyebrow: 'Čistilne storitve',
     headline: 'Urejen prostor brez nepotrebnih skrbi',
     serviceIntro: 'čiščenje in vzdrževanje stanovanjskih ali poslovnih prostorov',
-    services: ['Redno čiščenje', 'Generalno čiščenje', 'Čiščenje poslovnih prostorov', 'Čiščenje po dogovoru'],
+    services: ['Redno čiščenje', 'Generalno čiščenje', 'Čiščenje poslovnih prostorov', 'Čiščenje po dogovoru', 'Čiščenje po selitvi ali prenovi', 'Prilagojen načrt čiščenja'],
   },
   landscaping: {
     eyebrow: 'Vrtnarske storitve',
     headline: 'Urejena okolica, prilagojena vašemu prostoru',
     serviceIntro: 'vrtnarska dela in urejanje zunanjih površin',
-    services: ['Urejanje okolice', 'Vzdrževanje zelenic', 'Sajenje in obrezovanje', 'Sezonska opravila'],
+    services: ['Urejanje okolice', 'Vzdrževanje zelenic', 'Sajenje in obrezovanje', 'Sezonska opravila', 'Priprava zasaditev', 'Odvoz zelenega odreza'],
   },
   carpentry: {
     eyebrow: 'Mizarske storitve',
     headline: 'Lesene rešitve po meri prostora in potreb',
     serviceIntro: 'mizarske izdelke in storitve po predhodnem dogovoru',
-    services: ['Pohištvo po meri', 'Leseni elementi', 'Montaža', 'Popravila in prilagoditve'],
+    services: ['Pohištvo po meri', 'Leseni elementi', 'Montaža', 'Popravila in prilagoditve', 'Notranja oprema', 'Svetovanje in izmera'],
   },
   transport: {
     eyebrow: 'Prevozne storitve',
     headline: 'Organiziran prevoz po dogovorjenih pogojih',
     serviceIntro: 'prevozne, logistične ali selitvene storitve',
-    services: ['Lokalni prevozi', 'Poslovni prevozi', 'Dostava blaga', 'Načrtovanje prevoza'],
+    services: ['Lokalni prevozi', 'Poslovni prevozi', 'Dostava blaga', 'Načrtovanje prevoza', 'Selitve po dogovoru', 'Pomoč pri organizaciji logistike'],
   },
   hospitality: {
     eyebrow: 'Gostinstvo in nastanitve',
     headline: 'Prijeten obisk in preprost stik z ponudnikom',
     serviceIntro: 'gostinsko oziroma nastanitveno ponudbo, ki jo potrdi ponudnik',
-    services: ['Ponudba hrane ali pijače', 'Rezervacije', 'Dogodki po dogovoru', 'Informacije za obiskovalce'],
+    services: ['Ponudba hrane ali pijače', 'Rezervacije', 'Dogodki po dogovoru', 'Informacije za obiskovalce', 'Skupine in posebne priložnosti', 'Darilne možnosti po dogovoru'],
   },
   legal: {
     eyebrow: 'Pravne storitve',
     headline: 'Jasna predstavitev pravne podpore in načina sodelovanja',
     serviceIntro: 'pravne storitve glede na področje dela in dogovor',
-    services: ['Uvodni pravni posvet', 'Pregled dokumentacije', 'Priprava pravnih rešitev', 'Zastopanje po dogovoru'],
+    services: ['Uvodni pravni posvet', 'Pregled dokumentacije', 'Priprava pravnih rešitev', 'Zastopanje po dogovoru', 'Pravna mnenja', 'Podpora pri pogajanjih'],
   },
   health: {
     eyebrow: 'Zdravstvene in terapevtske storitve',
     headline: 'Pregleden dostop do informacij in naročanja',
     serviceIntro: 'zdravstvene, terapevtske ali negovalne storitve po potrditvi izvajalca',
-    services: ['Uvodni posvet', 'Obravnava po dogovoru', 'Individualni pristop', 'Nadaljnje usmeritve'],
+    services: ['Uvodni posvet', 'Obravnava po dogovoru', 'Individualni pristop', 'Nadaljnje usmeritve', 'Preventivno svetovanje', 'Spremljanje napredka'],
   },
   consulting: {
     eyebrow: 'Svetovalne storitve',
     headline: 'Od vprašanja do jasnega naslednjega koraka',
     serviceIntro: 'svetovanje in podporo pri poslovnih ali strokovnih izzivih',
-    services: ['Uvodna analiza', 'Svetovalni sestanek', 'Priprava priporočil', 'Podpora pri izvedbi'],
+    services: ['Uvodna analiza', 'Svetovalni sestanek', 'Priprava priporočil', 'Podpora pri izvedbi', 'Delavnice po dogovoru', 'Spremljanje napredka'],
   },
   it_services: {
     eyebrow: 'IT in digitalne storitve',
     headline: 'Digitalne rešitve, prilagojene dejanskim potrebam',
     serviceIntro: 'računalniške, programske ali digitalne storitve',
-    services: ['Tehnična podpora', 'Spletne rešitve', 'Vzdrževanje sistemov', 'Digitalno svetovanje'],
+    services: ['Tehnična podpora', 'Spletne rešitve', 'Vzdrževanje sistemov', 'Digitalno svetovanje', 'Varnostne kopije in zaščita', 'Uvajanje uporabnikov'],
   },
   real_estate: {
     eyebrow: 'Nepremičninske storitve',
     headline: 'Pregledne informacije za naslednjo nepremičninsko odločitev',
     serviceIntro: 'nepremičninske storitve glede na področje in pooblastila ponudnika',
-    services: ['Uvodni pogovor', 'Predstavitev nepremičnin', 'Podpora pri postopku', 'Upravljanje po dogovoru'],
+    services: ['Uvodni pogovor', 'Predstavitev nepremičnin', 'Podpora pri postopku', 'Upravljanje po dogovoru', 'Priprava predstavitve nepremičnine', 'Koordinacija ogledov'],
   },
   retail: {
     eyebrow: 'Prodaja in ponudba izdelkov',
     headline: 'Pregledna predstavitev ponudbe in preprost stik',
     serviceIntro: 'prodajo oziroma ponudbo izdelkov, ki jo potrdi podjetje',
-    services: ['Predstavitev ponudbe', 'Svetovanje pri izbiri', 'Naročilo ali rezervacija', 'Podpora kupcem'],
+    services: ['Predstavitev ponudbe', 'Svetovanje pri izbiri', 'Naročilo ali rezervacija', 'Podpora kupcem', 'Posebna naročila', 'Poprodajna podpora'],
   },
   generic: {
     eyebrow: 'Storitve za naročnike',
     headline: 'Jasna predstavitev podjetja in preprost stik',
     serviceIntro: 'storitve, prilagojene dogovorjenim potrebam naročnika',
-    services: ['Uvodni pogovor', 'Priprava rešitve', 'Izvedba storitve', 'Nadaljnja podpora'],
+    services: ['Uvodni pogovor', 'Priprava rešitve', 'Izvedba storitve', 'Nadaljnja podpora', 'Svetovanje pred začetkom', 'Prilagoditve po izvedbi'],
   },
 };
 

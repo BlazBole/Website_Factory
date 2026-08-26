@@ -46,6 +46,7 @@ describe('MockWebsiteContentProvider', () => {
     const provider = new MockWebsiteContentProvider();
     const result = await provider.generate({ company, theme: 'slate', experience: 'expert' });
     expect(websiteContentSchema.safeParse(result.content).success).toBe(true);
+    expect(result.content.services).toHaveLength(6);
     expect(result.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
   });
 

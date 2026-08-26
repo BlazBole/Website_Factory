@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WF_THEME_VERSION', '2.0.0' );
+define( 'WF_THEME_VERSION', '3.0.0' );
 define( 'WF_THEME_TEXT_DOMAIN', '__TEXT_DOMAIN__' );
 define( 'WF_THEME_DIR', get_template_directory() );
 define( 'WF_THEME_URI', get_template_directory_uri() );
@@ -579,7 +579,7 @@ $wf_name = wf_theme_business_name();
 <?php wp_body_open(); ?>
 <a class="screen-reader-text" href="#vsebina"><?php esc_html_e( 'Preskoči na vsebino', WF_THEME_TEXT_DOMAIN ); ?></a>
 <div class="wf-site wf-theme-<?php echo esc_attr( $wf_variant ); ?> wf-experience-<?php echo esc_attr( $wf_profile ); ?>" data-wf-site>
-	<header class="wf-header" data-reveal>
+	<header class="wf-header" data-reveal data-header>
 		<?php if ( has_custom_logo() ) : ?>
 			<div class="wf-brand wf-logo-brand"><?php the_custom_logo(); ?><span class="wf-brand-copy"><strong><?php echo esc_html( $wf_name ); ?></strong><small><?php echo esc_html( wf_theme_get( 'wf_hero_kicker' ) ); ?></small></span></div>
 		<?php else : ?>
@@ -588,12 +588,16 @@ $wf_name = wf_theme_business_name();
 				<span class="wf-brand-copy"><strong><?php echo esc_html( $wf_name ); ?></strong><small><?php echo esc_html( wf_theme_get( 'wf_hero_kicker' ) ); ?></small></span>
 			</a>
 		<?php endif; ?>
-		<button class="wf-menu-toggle" type="button" aria-expanded="false" aria-controls="wf-primary-navigation" data-menu-toggle><span><?php esc_html_e( 'Meni', WF_THEME_TEXT_DOMAIN ); ?></span><?php echo wf_theme_icon( 'menu' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+		<button class="wf-menu-toggle" type="button" aria-expanded="false" aria-controls="wf-primary-navigation" aria-label="<?php esc_attr_e( 'Odpri glavni meni', WF_THEME_TEXT_DOMAIN ); ?>" data-menu-toggle><span class="wf-menu-label"><?php esc_html_e( 'Meni', WF_THEME_TEXT_DOMAIN ); ?></span><span class="wf-menu-icon" aria-hidden="true"><i></i><i></i><i></i></span></button>
 		<nav class="wf-nav" id="wf-primary-navigation" aria-label="<?php esc_attr_e( 'Glavna navigacija', WF_THEME_TEXT_DOMAIN ); ?>" data-menu>
-			<a href="<?php echo esc_url( wf_theme_section_url( wf_theme_services_anchor() ) ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_services', __( 'Storitve', WF_THEME_TEXT_DOMAIN ) ) ); ?></a>
-			<a href="<?php echo esc_url( wf_theme_section_url( wf_theme_experience_anchor() ) ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_experience', __( 'Kako poteka', WF_THEME_TEXT_DOMAIN ) ) ); ?></a>
-			<a href="<?php echo esc_url( wf_theme_section_url( 'o-nas' ) ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_about', __( 'O podjetju', WF_THEME_TEXT_DOMAIN ) ) ); ?></a>
-			<a class="wf-nav-cta" href="<?php echo esc_url( wf_theme_primary_href() ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_contact', __( 'Kontakt', WF_THEME_TEXT_DOMAIN ) ) ); ?><?php echo wf_theme_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+			<div class="wf-nav-mobile-brand" aria-hidden="true"><span class="wf-brand-mark"><?php echo esc_html( wf_theme_logo_initial() ); ?></span><span><strong><?php echo esc_html( $wf_name ); ?></strong><small><?php echo esc_html( wf_theme_get( 'wf_hero_kicker' ) ); ?></small></span></div>
+			<div class="wf-nav-links">
+				<a href="<?php echo esc_url( wf_theme_section_url( wf_theme_services_anchor() ) ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_services', __( 'Storitve', WF_THEME_TEXT_DOMAIN ) ) ); ?></a>
+				<a href="<?php echo esc_url( wf_theme_section_url( wf_theme_experience_anchor() ) ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_experience', __( 'Kako poteka', WF_THEME_TEXT_DOMAIN ) ) ); ?></a>
+				<a href="<?php echo esc_url( wf_theme_section_url( 'o-nas' ) ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_about', __( 'O podjetju', WF_THEME_TEXT_DOMAIN ) ) ); ?></a>
+				<a class="wf-nav-cta" href="<?php echo esc_url( wf_theme_primary_href() ); ?>"><?php echo esc_html( wf_theme_get( 'wf_nav_contact', __( 'Kontakt', WF_THEME_TEXT_DOMAIN ) ) ); ?><?php echo wf_theme_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+			</div>
+			<p class="wf-nav-mobile-note"><?php esc_html_e( 'Vse bistvene informacije in najhitrejša pot do naslednjega koraka.', WF_THEME_TEXT_DOMAIN ); ?></p>
 		</nav>
 	</header>
 `.trim()}\n`;
@@ -639,6 +643,7 @@ $wf_phone_href = wf_theme_phone_href();
 $wf_email_href = wf_theme_email_href();
 $wf_name = wf_theme_business_name();
 $wf_service_icons = array( 'spark', 'document', 'tools', 'check', 'calendar', 'spark' );
+$wf_featured_service_index = count( $wf_services ) >= 3 ? 2 : 0;
 ?>
 <main id="vsebina">
 	<section class="wf-hero wf-section" id="vrh">
@@ -671,7 +676,7 @@ $wf_service_icons = array( 'spark', 'document', 'tools', 'check', 'calendar', 's
 
 	<section class="wf-section wf-services" id="<?php echo esc_attr( wf_theme_services_anchor() ); ?>">
 		<div class="wf-container"><div class="wf-section-heading" data-reveal><div><p class="wf-eyebrow"><?php echo esc_html( wf_theme_get( 'wf_services_eyebrow' ) ); ?></p><h2><?php echo esc_html( wf_theme_get( 'wf_services_title' ) ); ?></h2></div><p><?php echo esc_html( wf_theme_get( 'wf_services_intro' ) ); ?></p></div>
-			<div class="wf-services-grid"><?php foreach ( $wf_services as $wf_index => $wf_service ) : ?><article class="wf-service-card<?php echo 2 === $wf_index ? ' is-featured' : ''; ?>" data-reveal style="--wf-delay:<?php echo esc_attr( (string) ( ( $wf_index % 3 ) * 70 ) ); ?>ms"><span class="wf-service-no"><?php echo esc_html( str_pad( (string) ( $wf_index + 1 ), 2, '0', STR_PAD_LEFT ) ); ?></span><span class="wf-service-icon"><?php echo wf_theme_icon( isset( $wf_service_icons[ $wf_index ] ) ? $wf_service_icons[ $wf_index ] : 'spark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><h3><?php echo esc_html( $wf_service['title'] ); ?></h3><p><?php echo esc_html( $wf_service['text'] ); ?></p><a href="<?php echo esc_url( wf_theme_primary_href() ); ?>"><?php esc_html_e( 'Preverite možnosti', WF_THEME_TEXT_DOMAIN ); ?><?php echo wf_theme_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a></article><?php endforeach; ?></div>
+			<div class="wf-services-grid" data-count="<?php echo esc_attr( (string) count( $wf_services ) ); ?>"><?php foreach ( $wf_services as $wf_index => $wf_service ) : ?><article class="wf-service-card<?php echo $wf_featured_service_index === $wf_index ? ' is-featured' : ''; ?>" data-reveal data-service-card style="--wf-delay:<?php echo esc_attr( (string) ( ( $wf_index % 3 ) * 70 ) ); ?>ms"><span class="wf-service-no"><?php echo esc_html( str_pad( (string) ( $wf_index + 1 ), 2, '0', STR_PAD_LEFT ) ); ?></span><span class="wf-service-icon"><?php echo wf_theme_icon( isset( $wf_service_icons[ $wf_index ] ) ? $wf_service_icons[ $wf_index ] : 'spark' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><h3><?php echo esc_html( $wf_service['title'] ); ?></h3><p><?php echo esc_html( $wf_service['text'] ); ?></p><a href="<?php echo esc_url( wf_theme_primary_href() ); ?>"><?php esc_html_e( 'Preverite možnosti', WF_THEME_TEXT_DOMAIN ); ?><?php echo wf_theme_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a></article><?php endforeach; ?></div>
 		</div>
 	</section>
 

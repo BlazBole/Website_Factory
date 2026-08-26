@@ -26,6 +26,8 @@ Hard rules:
   expert = consultation and trust, appointment = booking a time slot, rapid_service = phone-first or fast response,
   project_showcase = project estimate and visual work presentation, local_business = visit, reservation, order, or local contact.
 - The hero primary CTA and final CTA must match that conversion goal without claiming real-time availability.
+- Return exactly six concise service cards so the approved design renders as two complete rows of three.
+- Keep each service title distinct and conservative; do not claim specialised services that cannot reasonably follow from the supplied niche.
 - The content is a sales demo that must be approved by the business before production use.
 - Public registry data proves identity and address only; it does not prove that every conventional service is offered.
 `;

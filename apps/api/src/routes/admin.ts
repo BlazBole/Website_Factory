@@ -42,6 +42,7 @@ import {
 import { demoJobRoutes } from './demo-jobs.js';
 import { registryRoutes } from './registry.js';
 import { adminUserRoutes } from './admin-users.js';
+import { auditRoutes } from './audit.js';
 
 const uuidParamsSchema = z.object({ id: z.string().uuid() });
 const errorSchema = z.object({ error: z.string(), message: z.string() });
@@ -70,6 +71,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   await api.register(registryRoutes, { prefix: '/registry' });
   await api.register(demoJobRoutes, { prefix: '/generation-jobs' });
   await api.register(adminUserRoutes, { prefix: '/users' });
+  await api.register(auditRoutes, { prefix: '/audit' });
 
   api.get(
     '/metadata',
